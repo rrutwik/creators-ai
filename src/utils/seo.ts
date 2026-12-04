@@ -30,9 +30,10 @@ export const getFaqs = (t: (key: string) => string): Faq[] =>
     a: t(`landing.faq.a${i + 1}`),
   }));
 
-// Structured data for the landing page. There is deliberately no aggregateRating: we have no real review data to back it.
+// Structured data for the landing page. FAQPage and SoftwareApplication are omitted (FAQ rich results
+// were removed and there is no real review/rating data to back SoftwareApplication).
 // Used by LandingPage (client) and by scripts/prerender.mjs (build time), so both emit the same JSON-LD.
-export const buildLandingSchema = (faqs: Faq[]) => ({
+export const buildLandingSchema = () => ({
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -41,6 +42,11 @@ export const buildLandingSchema = (faqs: Faq[]) => ({
       name: SITE_NAME,
       url: SITE_URL,
       logo: `${SITE_URL}/icons/icon-512x512.png`,
+      parentOrganization: {
+        "@type": "Organization",
+        name: "TechKarmic",
+        url: "https://techkarmic.com/",
+      },
     },
     {
       "@type": "WebSite",
@@ -49,27 +55,10 @@ export const buildLandingSchema = (faqs: Faq[]) => ({
       name: SITE_NAME,
       publisher: { "@id": `${SITE_URL}/#organization` },
     },
-    {
-      "@type": "SoftwareApplication",
-      name: SITE_NAME,
-      url: SITE_URL,
-      operatingSystem: "Web, Android, iOS",
-      applicationCategory: "LifestyleApplication",
-      description: DEFAULT_DESCRIPTION,
-      offers: { "@type": "Offer", price: "0.00", priceCurrency: "INR" },
-    },
-    {
-      "@type": "FAQPage",
-      mainEntity: faqs.map((faq) => ({
-        "@type": "Question",
-        name: faq.q,
-        acceptedAnswer: { "@type": "Answer", text: faq.a },
-      })),
-    },
   ],
 });
 
-/** WebPage + BreadcrumbList + FAQPage for a /guides/<slug> page. Shared by the page (client) and the build-time prerender. */
+/** WebPage + BreadcrumbList for a /guides/<slug> page. Shared by the page (client) and the build-time prerender. */
 export const buildGuideSchema = (guide: GuidePageContent) => {
   const url = `${SITE_URL}/guides/${guide.slug}`;
   return {
@@ -91,14 +80,6 @@ export const buildGuideSchema = (guide: GuidePageContent) => {
           { "@type": "ListItem", position: 1, name: SITE_NAME, item: `${SITE_URL}/` },
           { "@type": "ListItem", position: 2, name: guide.name, item: url },
         ],
-      },
-      {
-        "@type": "FAQPage",
-        mainEntity: guide.faqs.map((faq) => ({
-          "@type": "Question",
-          name: faq.q,
-          acceptedAnswer: { "@type": "Answer", text: faq.a },
-        })),
       },
     ],
   };

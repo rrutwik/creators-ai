@@ -13,7 +13,6 @@ import {
   SITE_URL,
   buildGuideSchema,
   buildLandingSchema,
-  getFaqs,
 } from "./utils/seo";
 
 export interface PrerenderedPage {
@@ -22,8 +21,9 @@ export interface PrerenderedPage {
   title: string;
   description: string;
   lastmod: string;
+  noindex?: boolean;
   html: string;
-  schema: unknown;
+  schema?: unknown;
 }
 
 /** Every public, indexable route. The sitemap is generated from this same list. */
@@ -47,7 +47,7 @@ export function render(path: string): PrerenderedPage {
       description: DEFAULT_DESCRIPTION,
       lastmod: LANDING_UPDATED,
       html,
-      schema: buildLandingSchema(getFaqs((key) => i18n.t(key))),
+      schema: buildLandingSchema(),
     };
   }
 
@@ -67,5 +67,22 @@ export function render(path: string): PrerenderedPage {
     lastmod: guide.updated,
     html,
     schema: buildGuideSchema(guide),
+  };
+}
+
+export function renderNotFound(): PrerenderedPage {
+  // The HTML is empty on purpose. Cloudflare Pages serves 404.html (with a 404 status) for every URL
+  // without a prerendered page, including real app routes such as /chat. The app boots from this shell
+  // and renders the right screen (or its own NotFoundPage), so "page not found" markup here would flash
+  // on valid app routes. Google only needs the 404 status plus noindex.
+  const html = "";
+  return {
+    path: "/404",
+    url: `${SITE_URL}/404`,
+    title: "Page not found - CreatorsAI",
+    description: "This page does not exist. Go back to CreatorsAI to chat with AI spiritual guides.",
+    lastmod: LANDING_UPDATED,
+    noindex: true,
+    html,
   };
 }

@@ -110,13 +110,12 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
     }
   ];
 
-  // Structured data. There is deliberately no aggregateRating: we have no real review data to back it.
   useSEO({
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
     keywords: DEFAULT_KEYWORDS,
     path: "/",
-    schema: buildLandingSchema(faqs),
+    schema: buildLandingSchema(),
   });
 
   const handleLanguageChange = (lng: string) => {
@@ -747,9 +746,25 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
             <span className="font-extrabold text-base tracking-tight text-primary">CreatorsAI</span>
           </div>
 
-          <p className="text-xs text-muted-foreground order-last md:order-none">
-            &copy; {new Date().getFullYear()} CreatorsAI. All rights reserved. Made with devotions.
-          </p>
+          <div className="text-center md:text-left order-last md:order-none space-y-1">
+            <p className="text-xs text-muted-foreground">
+              &copy; {new Date().getFullYear()} CreatorsAI · A{" "}
+              <a href="https://techkarmic.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                TechKarmic
+              </a>{" "}
+              product.
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              More from TechKarmic:{" "}
+              <a href="https://postiq.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">PostIQ</a>
+              {" · "}
+              <a href="https://codes.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">Indian Codes Hub</a>
+              {" · "}
+              <a href="https://cardchess.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">CardChess</a>
+              {" · "}
+              <a href="https://taash.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">Taash</a>
+            </p>
+          </div>
 
           <div className="flex items-center gap-6 text-xs text-muted-foreground font-semibold">
             <a href="#features" className="hover:text-primary transition-colors">
