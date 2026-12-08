@@ -7,7 +7,6 @@ import { BASE_URL, getAccessToken, refreshOrSignOut } from './api';
 export const ChatStreamEvent = {
   SESSION: 'session',
   DELTA: 'delta',
-  TITLE: 'title',
   DONE: 'done',
   ERROR: 'error',
 } as const;
@@ -15,7 +14,6 @@ export const ChatStreamEvent = {
 export type ChatStreamMessage =
   | { event: typeof ChatStreamEvent.SESSION; data: { chat: { _id: string; uuid: string; name: string }; user_message: ChatMessage; reply_id: string; credits: number } }
   | { event: typeof ChatStreamEvent.DELTA; data: { text: string } }
-  | { event: typeof ChatStreamEvent.TITLE; data: { name: string } }
   | { event: typeof ChatStreamEvent.DONE; data: { message: ChatMessage } }
   | { event: typeof ChatStreamEvent.ERROR; data: { message: ChatMessage; credits: number } };
 

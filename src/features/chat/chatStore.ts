@@ -28,7 +28,6 @@ export interface Conversation {
 export interface ChatStoreEvents {
   /** The message was saved and charged. */
   onAccepted: (conversationId: string, chat: { _id: string; uuid: string; name: string }, botId: string) => void;
-  onTitle: (uuid: string, name: string) => void;
   /** The server reported the balance: after a charge, or after a refund. */
   onCredits: (credits: number) => void;
   /** A reply that was polled for is done; the balance may have changed. */
@@ -155,9 +154,6 @@ export class ChatStore {
         if (message.event === ChatStreamEvent.ERROR) this.events().onCredits(message.data.credits);
         break;
       }
-      case ChatStreamEvent.TITLE:
-        this.events().onTitle(this.get(id).uuid!, message.data.name);
-        break;
     }
   }
 

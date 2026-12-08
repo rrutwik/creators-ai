@@ -13,6 +13,8 @@ interface MessageListProps {
     selectedBot: { avatar: string };
     /** The reply being written right now, if any. */
     liveMessageId?: string;
+    /** The user has just sent a message, so the reply before it stops typing and shows in full. */
+    sending: boolean;
     /** Called by the Retry button on the newest failed reply. */
     onRetry?: () => void;
 }
@@ -49,15 +51,17 @@ interface MessageBubbleProps {
     avatar: string;
     showTime: boolean;
     live: boolean;
+    /** Skip the rest of the typing effect. */
+    finish: boolean;
     onRetry?: () => void;
 }
 
 // Memoised so that a streaming reply does not re-render every earlier message on each frame.
-const MessageBubble = memo(function MessageBubble({ message, avatar, showTime, live, onRetry }: MessageBubbleProps) {
+const MessageBubble = memo(function MessageBubble({ message, avatar, showTime, live, finish, onRetry }: MessageBubbleProps) {
     const { t } = useTranslation();
     const isUser = message.role == MessageRole.USER;
     const isError = message.type === MessageType.ERROR;
-    const text = useSmoothText(message.text);
+    const text = useSmoothText(message.text, finish);
     const [arrivedLive] = useState(live);
 
     return (
@@ -104,7 +108,7 @@ const MessageBubble = memo(function MessageBubble({ message, avatar, showTime, l
     );
 });
 
-export function MessageList({ messages, selectedBot, liveMessageId, onRetry }: MessageListProps) {
+export function MessageList({ messages, selectedBot, liveMessageId, sending, onRetry }: MessageListProps) {
     const { t } = useTranslation();
     // A reply with no text yet is shown as the typing dots in ChatWindow, not as an empty bubble.
     const visible = messages.filter((m) => m.text !== "");
@@ -132,6 +136,7 @@ export function MessageList({ messages, selectedBot, liveMessageId, onRetry }: M
                         avatar={selectedBot.avatar}
                         showTime={showTime}
                         live={message._id === liveMessageId}
+                        finish={sending || !!next}
                         onRetry={message === retryable ? onRetry : undefined}
                     />
                 );

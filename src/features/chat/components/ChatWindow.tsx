@@ -205,6 +205,7 @@ export function ChatWindow({ selectedBot, selectedChat, store, draftId, onToggle
             messages={messages}
             selectedBot={selectedBot}
             liveMessageId={liveReply?._id}
+            sending={isSending}
             onRetry={busy || guideRemoved ? undefined : handleRetry}
           />
 

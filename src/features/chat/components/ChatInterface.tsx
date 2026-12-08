@@ -141,10 +141,6 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onAccountDel
       // Move to the new chat only if the user is still looking at it.
       if (conversationId === draftId) setSelectedChat((prev) => prev ?? details);
     },
-    onTitle: (uuid, name) => {
-      setChatHistory((prev) => prev.map((c) => (c.uuid === uuid ? { ...c, name } : c)));
-      setSelectedChat((prev) => (prev?.uuid === uuid ? { ...prev, name } : prev));
-    },
     onCredits: (credits) => {
       if (user) onUserUpdated?.({ ...user, credits });
     },

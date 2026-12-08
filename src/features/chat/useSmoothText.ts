@@ -4,9 +4,12 @@ import { useEffect, useState } from 'react';
 const CHARS_PER_SECOND = 60;
 const MS_PER_SECOND = 1000;
 
-/** Returns `text`, with anything added after the first render revealed gradually. */
-export function useSmoothText(text: string) {
+/** Returns `text`, with anything added after the first render revealed gradually, until `finish` shows the rest at once. */
+export function useSmoothText(text: string, finish: boolean) {
   const [shown, setShown] = useState(text.length);
+
+  // Stored, not just returned, so the effect does not start over if `finish` turns off again.
+  if (finish && shown < text.length) setShown(text.length);
 
   const behind = shown < text.length;
 
