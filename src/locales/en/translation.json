@@ -60,6 +60,7 @@
     "retry": "Try again",
     "replyFailed": "We couldn't get a reply. Please try again.",
     "sendFailed": "Your message couldn't be sent. Please try again.",
+    "regionUnavailable": "Chat isn't available in your country yet.",
     "loadFailedTitle": "We couldn't load your guides",
     "loadFailedBody": "Please check your connection and try again.",
     "historyLoadFailed": "Couldn't load more chats. Please try again.",
@@ -187,8 +188,8 @@
         "desc": "Interact with spiritual guides in English, Hindi, Gujarati, or Marathi seamlessly."
       },
       "f3": {
-        "title": "Complete Privacy",
-        "desc": "Your spiritual queries and personal conversations are entirely private, safe, and confidential."
+        "title": "You Stay in Control",
+        "desc": "Replies come from Google's AI, so leave out personal details. Delete your account and chats anytime."
       },
       "f4": {
         "title": "Native App Experience",
@@ -250,7 +251,7 @@
       "q2": "How do credits work?",
       "a2": "Each user starts with 10 free credits. 1 credit allows you to send 1 message to a guide. Credits are consumed as you chat.",
       "q3": "Is my data private?",
-      "a3": "Yes, all conversations are strictly confidential and encrypted. We respect your spiritual privacy.",
+      "a3": "Your chats are saved to your account, and you can delete your account and chats anytime. Replies come from Google's AI, and Google may use and review messages, so please leave out names and other personal details.",
       "q4": "Can I use CreatorsAI on my phone?",
       "a4": "Yes! CreatorsAI is fully PWA-compatible. You can install it on your Android or iPhone home screen directly from your browser."
     },

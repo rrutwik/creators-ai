@@ -7,7 +7,7 @@ import { Send, Menu, MoreVertical, ArrowLeft, LogOut, Coins } from 'lucide-react
 import { MessageRole, type ChatDetails, type ReligiousBot } from '../../../types/interfaces';
 import { MessageList } from "./MessageList";
 import { ReplyPhase, type ChatStore } from '../chatStore';
-import { InsufficientCreditsError } from '../../../services/chatStream';
+import { InsufficientCreditsError, RegionUnavailableError } from '../../../services/chatStream';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../../../components/ui/dropdown-menu';
 import * as Sentry from "../../../lib/sentry";
@@ -97,6 +97,10 @@ export function ChatWindow({ selectedBot, selectedChat, store, draftId, onToggle
     } catch (error) {
       if (error instanceof InsufficientCreditsError) {
         onRequireAddCredits();
+        return;
+      }
+      if (error instanceof RegionUnavailableError) {
+        toast.error(t('chat.regionUnavailable'));
         return;
       }
       Sentry.captureException(error, { extra: { chat: uuid, bot: selectedBot._id } });

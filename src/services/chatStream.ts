@@ -19,7 +19,12 @@ export type ChatStreamMessage =
 
 export class InsufficientCreditsError extends Error {}
 
+/** The server does not offer chat in the visitor's country. */
+export class RegionUnavailableError extends Error {}
+
 const INSUFFICIENT_CREDITS_CODE = '1000';
+// "Unavailable For Legal Reasons" (backend/src/middlewares/region.middleware.ts).
+const REGION_BLOCKED_STATUS = 451;
 // The server sends something at least every 15 s; this much silence means the connection is dead.
 const SILENCE_TIMEOUT_MS = 45_000;
 const EVENT_SEPARATOR = '\n\n';
@@ -70,6 +75,7 @@ export async function streamMessage(body: SendBody, onEvent: (message: ChatStrea
     if (!response.ok || !response.body) {
       const error = await response.json().catch(() => ({}));
       if (error.status === INSUFFICIENT_CREDITS_CODE) throw new InsufficientCreditsError(error.message);
+      if (response.status === REGION_BLOCKED_STATUS) throw new RegionUnavailableError(error.message);
       throw new Error(error.message || `Request failed with status ${response.status}`);
     }
 
