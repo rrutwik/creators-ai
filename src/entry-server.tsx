@@ -13,6 +13,7 @@ import {
   SITE_URL,
   buildGuideSchema,
   buildLandingSchema,
+  getFaqs,
 } from "./utils/seo";
 
 export interface PrerenderedPage {
@@ -47,7 +48,7 @@ export function render(path: string): PrerenderedPage {
       description: DEFAULT_DESCRIPTION,
       lastmod: LANDING_UPDATED,
       html,
-      schema: buildLandingSchema(),
+      schema: buildLandingSchema(getFaqs((key) => i18n.t(key))),
     };
   }
 

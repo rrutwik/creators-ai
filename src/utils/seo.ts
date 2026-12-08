@@ -30,12 +30,39 @@ export const getFaqs = (t: (key: string) => string): Faq[] =>
     a: t(`landing.faq.a${i + 1}`),
   }));
 
-// Structured data for the landing page. FAQPage and SoftwareApplication are omitted (FAQ rich results
-// were removed and there is no real review/rating data to back SoftwareApplication).
+/** SoftwareApplication facts: a free-to-start web app (the description says "Free credits to start"). */
+export const APP_CATEGORY = "LifestyleApplication";
+export const APP_OPERATING_SYSTEM = "Web";
+export const APP_FREE_PRICE = "0";
+export const APP_PRICE_CURRENCY = "USD";
+
+// Structured data for the landing page. SoftwareApplication has no rating or review (we have no real
+// data to cite), and Google no longer shows FAQ rich results, so both nodes only describe the page
+// to search engines and AI tools. Keep links out of FAQ answers: they are copied as plain text.
 // Used by LandingPage (client) and by scripts/prerender.mjs (build time), so both emit the same JSON-LD.
-export const buildLandingSchema = () => ({
+export const buildLandingSchema = (faqs: Faq[]) => ({
   "@context": "https://schema.org",
   "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${SITE_URL}/#app`,
+      name: SITE_NAME,
+      description: DEFAULT_DESCRIPTION,
+      url: SITE_URL,
+      applicationCategory: APP_CATEGORY,
+      operatingSystem: APP_OPERATING_SYSTEM,
+      offers: { "@type": "Offer", price: APP_FREE_PRICE, priceCurrency: APP_PRICE_CURRENCY },
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${SITE_URL}/#faq`,
+      mainEntity: faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.q,
+        acceptedAnswer: { "@type": "Answer", text: faq.a },
+      })),
+    },
     {
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,

@@ -24,6 +24,7 @@ import {
   DEFAULT_KEYWORDS,
   DEFAULT_TITLE,
   buildLandingSchema,
+  getFaqs,
 } from "../../utils/seo";
 
 interface LandingPageProps {
@@ -115,7 +116,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
     description: DEFAULT_DESCRIPTION,
     keywords: DEFAULT_KEYWORDS,
     path: "/",
-    schema: buildLandingSchema(),
+    schema: buildLandingSchema(getFaqs(t)),
   });
 
   const handleLanguageChange = (lng: string) => {
