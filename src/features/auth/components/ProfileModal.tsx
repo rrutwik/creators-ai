@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '../../../components/ui/avatar';
 import { Badge } from '../../../components/ui/badge';
 import { Separator } from '../../../components/ui/separator';
-import { Edit, Mail, Calendar, Shield, Languages } from 'lucide-react';
+import { Mail, Calendar, Shield, Languages } from 'lucide-react';
 import type { User } from '../../../types/interfaces';
 import { useTranslation } from 'react-i18next';
 import { updateProfile } from '../../../services/api';
@@ -23,24 +22,16 @@ interface ProfileModalProps {
 
 export function ProfileModal({ user, onClose, onUserUpdated, language: selectedLanguage }: ProfileModalProps) {
   const { t, i18n } = useTranslation();
-  const [isEditing, setIsEditing] = useState(false);
-  const [displayName, setDisplayName] = useState(user?.first_name || '');
-  const [showAddCredits, setShowAddCredits] = useState(false);
   const [language, setLanguage] = useState<string>(user?.language || selectedLanguage);
 
   if (!user) return null;
 
-  const memberSinceMondayYearString = (date: string) => {
-    const _date = new Date(date);
-    const day = _date.toLocaleString('en-us', { weekday: 'long' });
-    const month = _date.toLocaleString('en-us', { month: 'long' });
-    const year = _date.getFullYear();
-    return `${day}, ${month} ${_date.getDate()}, ${year}`;
-  };
+  // In the app's language, not always English.
+  const memberSince = new Date(user.createdAt).toLocaleDateString(i18n.language, { dateStyle: 'long' });
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="max-w-md w-full max-h-[90vh] overflow-y-auto">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('profile.title')}</DialogTitle>
           <DialogDescription className='text-xs'>
@@ -51,7 +42,7 @@ export function ProfileModal({ user, onClose, onUserUpdated, language: selectedL
         <div className="space-y-6">
           {/* Avatar Section */}
           <div className="flex flex-col items-center space-y-4">
-            <Avatar className="w-10 h-10">
+            <Avatar className="w-20 h-20">
               <AvatarImage src={avatarSrc(user?.avatar)} />
               <AvatarFallback className="text-xl">{user?.first_name?.charAt(0)}</AvatarFallback>
             </Avatar>
@@ -66,41 +57,11 @@ export function ProfileModal({ user, onClose, onUserUpdated, language: selectedL
           {/* User Info */}
           <div className="space-y-6">
             <div className="space-y-3">
-              <Label htmlFor="name" className="flex items-center gap-2">
-                {t('profile.displayName')}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsEditing(!isEditing)}
-                  className="h-7 px-2 touch-manipulation"
-                >
-                  <Edit className="w-3 h-3" />
-                </Button>
-              </Label>
-              {isEditing ? (
-                <div className="flex gap-2">
-                  <Input
-                    id="name"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    className="flex-1 h-11 touch-manipulation"
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setIsEditing(false);
-                      // In real app, save to backend
-                    }}
-                    className="h-11 touch-manipulation"
-                  >
-                    {t('profile.save')}
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 p-3 bg-muted rounded-md">
-                  <span>{user.first_name}</span>
-                </div>
-              )}
+              {/* Read-only: the server cannot change a name (it comes from the Google account). */}
+              <Label>{t('profile.displayName')}</Label>
+              <div className="flex items-center gap-2 p-3 bg-muted rounded-md">
+                <span className="break-words min-w-0">{user.first_name}</span>
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -119,7 +80,7 @@ export function ProfileModal({ user, onClose, onUserUpdated, language: selectedL
                 {t('profile.memberSince')}
               </Label>
               <div className="flex items-center gap-2 p-3 bg-muted rounded-md">
-                <span className="text-sm">{memberSinceMondayYearString(user?.createdAt)}</span>
+                <span className="text-sm">{memberSince}</span>
               </div>
             </div>
 

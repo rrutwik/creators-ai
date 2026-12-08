@@ -13,6 +13,11 @@
     "settings": "सेटिंग्ज",
     "history": "इतिहास"
   },
+  "settings": {
+    "description": "तुमचा CreatorsAI अनुभव सानुकूल करा",
+    "darkMode": "डार्क मोड",
+    "darkModeDesc": "लाइट आणि डार्क थीममध्ये बदला"
+  },
   "theme": {
     "dark": "🌙 डार्क",
     "light": "☀️ लाइट"

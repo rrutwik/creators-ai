@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '../ui/button';
+import { Button, buttonVariants } from '../ui/button';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import {
@@ -7,7 +7,6 @@ import {
   X,
   MessageCircle,
   Settings,
-  PlusCircle,
   Plus,
   MoreVertical,
   Pencil,
@@ -330,7 +329,7 @@ export function Sidebar({
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Button
             variant="ghost"
             size="sm"
@@ -339,15 +338,6 @@ export function Sidebar({
           >
             <Settings className="w-4 h-4 mb-1" aria-hidden="true" />
             <span className="text-xs">{t('common.settings')}</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="flex-col h-12 p-2 touch-manipulation"
-            onClick={onShowAddCredits}
-          >
-            <PlusCircle className="w-4 h-4 mb-1" aria-hidden="true" />
-            <span className="text-xs">{t('profile.addCredits')}</span>
           </Button>
           <Button
             variant="ghost"
@@ -405,7 +395,7 @@ export function Sidebar({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void confirmDelete()}>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => void confirmDelete()}>
               {t('sidebar.delete', { defaultValue: 'Delete' })}
             </AlertDialogAction>
           </AlertDialogFooter>

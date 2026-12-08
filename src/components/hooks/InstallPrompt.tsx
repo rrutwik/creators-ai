@@ -144,17 +144,19 @@ export function InstallPrompt() {
   };
 
   // Don't show prompt if app is already installed or prompt is not ready
-  if (isStandalone() || !showPrompt || !platform) {
+  // Outside iOS the Install button only works once the browser has offered installation.
+  if (isStandalone() || !showPrompt || !platform || (platform !== 'ios' && !deferredPrompt)) {
     return null;
   }
 
   return (
-    <div 
-      className="fixed inset-x-0 bottom-0 z-50 bg-card border-t shadow-lg transition-transform duration-300 ease-in-out"
+    // Near the top, under the headers: at the bottom it covered the chat's message box.
+    <div
+      className="fixed top-20 inset-x-3 z-50 sm:left-auto sm:right-4 sm:w-96 bg-card border rounded-lg shadow-lg"
       data-testid="install-prompt"
     >
-      <div className="max-w-7xl mx-auto p-4 sm:p-6">
-        <div className="flex items-center justify-between">
+      <div className="p-4">
+        <div className="flex flex-col gap-3">
           <div className="flex items-center space-x-3">
             <div className="flex-shrink-0 p-2 rounded-full bg-primary/10">
               {getPlatformIcon()}
@@ -169,7 +171,7 @@ export function InstallPrompt() {
             </div>
           </div>
           
-          <div className="flex space-x-2">
+          <div className="flex justify-end space-x-2">
             {platform !== 'ios' && (
               <Button 
                 size="sm" 

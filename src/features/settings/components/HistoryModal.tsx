@@ -50,7 +50,7 @@ export function HistoryModal({ onClose, religiousBots, chatHistory, onSelectChat
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl mx-4 w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-h-[90dvh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>{t('historyModal.title')}</DialogTitle>
           <DialogDescription>

@@ -3,6 +3,9 @@ import { CardContent } from "../../../components/ui/card";
 import { useEffect } from "react";
 import * as Sentry from "../../../lib/sentry";
 
+// Google draws the button at this exact width; 320 stuck out of the card on small phones.
+const BUTTON_WIDTH_PX = "280";
+
 export function GoogleLoginComponent({
   handleLoginSuccess,
   handleLoginError,
@@ -60,7 +63,7 @@ export function GoogleLoginComponent({
         theme="filled_blue"
         shape="pill"
         size="large"
-        width="320"
+        width={BUTTON_WIDTH_PX}
       />
       {/* <div id="g_id_onload"
                 data-client_id="201954194593-36t0nksh9jusg01k58et81ct27objt26.apps.googleusercontent.com"

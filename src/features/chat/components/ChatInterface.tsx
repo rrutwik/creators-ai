@@ -302,8 +302,8 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
       {/* Sidebar */}
       <div className={`
         ${isMobile ? 'fixed z-50' : 'relative'} 
-        ${isMobile && !sidebarOpen ? '-translate-x-full' : 'translate-x-0'}
-        transition-transform duration-300 ease-in-out
+        ${isMobile && !sidebarOpen ? '-translate-x-full invisible' : 'translate-x-0'}
+        transition-[transform,translate,visibility] duration-300 ease-in-out
         ${isMobile ? 'h-full' : 'h-dvh'}
       `}>
         <Sidebar
@@ -367,7 +367,8 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
             onRequireAddCredits={() => user && setShowAddCredits(true)}
           />
         ) : (
-          <div className="flex-1 overflow-y-auto flex items-center justify-center p-6 md:p-8 relative">
+          // Centred with m-auto on the child: items-center would cut off the top of a list taller than the screen.
+          <div className="flex-1 overflow-y-auto flex p-6 pt-16 md:p-8 relative">
             {isMobile && (
               <Button
                 variant="ghost"
@@ -379,7 +380,7 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
                 <Menu className="w-5 h-5" />
               </Button>
             )}
-            <div className="text-center w-full max-w-2xl">
+            <div className="m-auto text-center w-full max-w-2xl">
               <div className="text-6xl mb-4" aria-hidden="true">🙏</div>
               <h2 className="text-2xl font-semibold mb-2">{t('chat.welcomeTitle')}</h2>
               <p className="text-muted-foreground mb-6">{t('chat.welcomeBody')}</p>

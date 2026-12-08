@@ -12,6 +12,11 @@ import { QRCodeSVG } from 'qrcode.react';
 const QR_SIZE_PX = 176;
 // White border around the code, in QR modules; scanners need it, especially in the dark theme.
 const QR_MARGIN_MODULES = 2;
+// Payment limits and the amount filled in when the dialog opens, in rupees.
+const MIN_RUPEES = 5;
+const MAX_RUPEES = 2500;
+const DEFAULT_RUPEES = 50;
+const CREDITS_PER_RUPEE = 2;
 
 interface AddCreditsModalProps {
   user: User;
@@ -21,19 +26,19 @@ interface AddCreditsModalProps {
 
 export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
   const { t } = useTranslation();
-  // User now inputs rupees; credits are derived as rupees * 2
-  const [rupeesToPay, setRupeesToPay] = useState<number>(50);
+  // Kept as typed: correcting it on every keystroke made amounts such as 100 impossible to enter.
+  const [amountText, setAmountText] = useState(String(DEFAULT_RUPEES));
   const [confirmed, setConfirmed] = useState<boolean>(false);
-  const minimumRupees = 5;
-  const maximumRupees = 2500;
+  const rupeesToPay = Number(amountText);
+  const amountValid = rupeesToPay >= MIN_RUPEES && rupeesToPay <= MAX_RUPEES;
   useEffect(() => {
     if (!open) {
       setConfirmed(false);
-      setRupeesToPay(50);
+      setAmountText(String(DEFAULT_RUPEES));
     }
   }, [open]);
 
-  const creditsFromAmount = useMemo(() => rupeesToPay * 2, [rupeesToPay]);
+  const creditsFromAmount = rupeesToPay * CREDITS_PER_RUPEE;
   const upiUrl = useMemo(() => {
     const note = `Add ${creditsFromAmount} credits - ${user.email}`;
     const amount = rupeesToPay;
@@ -47,7 +52,7 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-md mx-4 w-full">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('addCredits.title')}</DialogTitle>
           <DialogDescription>
@@ -69,7 +74,7 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
                   <Button
                     variant={rupeesToPay === amt ? 'default' : 'outline'}
                     type="button"
-                    onClick={() => setRupeesToPay(amt)}
+                    onClick={() => setAmountText(String(amt))}
                     className="w-full"
                     aria-pressed={rupeesToPay === amt}
                     disabled={confirmed}
@@ -88,26 +93,15 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
               <Input
                 id="rupeesToPay"
                 type="number"
-                min={minimumRupees}
-                max={maximumRupees}
+                inputMode="numeric"
+                min={MIN_RUPEES}
+                max={MAX_RUPEES}
                 step={1}
-                value={rupeesToPay}
+                value={amountText}
                 onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === '' || /^\d+$/.test(value)) {
-                    const num = value === '' ? 0 : parseInt(value, 10);
-                    if (num < minimumRupees) {
-                      setRupeesToPay(minimumRupees);
-                    } else if (num > maximumRupees) {
-                      setRupeesToPay(maximumRupees);
-                    } else {
-                      setRupeesToPay(num);
-                    }
-                  }
+                  if (/^\d*$/.test(e.target.value)) setAmountText(e.target.value);
                 }}
-                onBlur={(e) => {
-                  if (e.target.value === '') setRupeesToPay(minimumRupees);
-                }}
+                onBlur={() => setAmountText(String(Math.min(MAX_RUPEES, Math.max(MIN_RUPEES, rupeesToPay))))}
                 className="h-11"
                 disabled={confirmed}
               />
@@ -122,14 +116,14 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
               {t('addCredits.creditMeaning')}
             </p>
             <p className="text-xs text-muted-foreground">
-              {t('addCredits.minMax', { min: minimumRupees, max: maximumRupees })}
+              {t('addCredits.minMax', { min: MIN_RUPEES, max: MAX_RUPEES })}
             </p>
             {!confirmed && (
               <div className="pt-1">
                 <Button
                   className="h-11 w-full"
                   onClick={() => setConfirmed(true)}
-                  disabled={rupeesToPay < minimumRupees || rupeesToPay > maximumRupees}
+                  disabled={!amountValid}
                 >
                   {t('addCredits.generateQr')}
                 </Button>
@@ -175,14 +169,10 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
             </div>
           )}
 
-          <div className="flex gap-3 pt-2">
-            <Button variant="outline" className="flex-1 h-11" onClick={onClose}>
-              {t('common.close')}
-            </Button>
-            <Button className="flex-1 h-11" onClick={onClose}>
-              {t('common.done')}
-            </Button>
-          </div>
+          {/* One button: "Close" and "Done" side by side did the same thing. */}
+          <Button variant="outline" className="w-full h-11" onClick={onClose}>
+            {confirmed ? t('common.done') : t('common.close')}
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

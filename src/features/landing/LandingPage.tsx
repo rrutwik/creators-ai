@@ -208,6 +208,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
           <div className="flex md:hidden items-center gap-2">
             <button
               id="theme-toggle-mobile-quick"
+              aria-label="Toggle theme"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               className="p-2 text-muted-foreground hover:text-foreground cursor-pointer"
             >
@@ -215,6 +216,8 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
             </button>
             <button
               id="hamburger-menu"
+              aria-label="Menu"
+              aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 text-muted-foreground hover:text-foreground cursor-pointer"
             >
@@ -393,7 +396,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
               </div>
 
               {/* Chat Message Window Mockup */}
-              <div className="md:col-span-3 flex flex-col justify-between p-4 bg-background">
+              <div className="md:col-span-3 flex flex-col justify-between p-4 bg-background min-h-0">
                 <div className="space-y-4 overflow-y-auto">
                   {/* Guide Message */}
                   <div className="flex items-start gap-3 max-w-[85%]">
@@ -767,7 +770,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
             </p>
           </div>
 
-          <div className="flex items-center gap-6 text-xs text-muted-foreground font-semibold">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-muted-foreground font-semibold">
             <a href="#features" className="hover:text-primary transition-colors">
               {t("landing.nav.features")}
             </a>

@@ -13,6 +13,11 @@
     "settings": "Settings",
     "history": "History"
   },
+  "settings": {
+    "description": "Customise your CreatorsAI experience",
+    "darkMode": "Dark mode",
+    "darkModeDesc": "Switch between light and dark themes"
+  },
   "theme": {
     "dark": " Dark",
     "light": " Light"

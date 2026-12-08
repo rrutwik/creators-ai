@@ -34,6 +34,8 @@ const markdownComponents: Components = {
         </a>
     ),
     code: ({ children }) => <code className="rounded bg-background/60 px-1 py-0.5 text-[0.9em]">{children}</code>,
+    // Code blocks scroll sideways inside the bubble instead of widening it.
+    pre: ({ children }) => <pre className="overflow-x-auto mb-3 last:mb-0">{children}</pre>,
 };
 
 const FIVE_MINUTES = 5 * 60 * 1000;
