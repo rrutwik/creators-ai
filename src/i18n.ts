@@ -5,16 +5,25 @@ import en from './locales/en/translation.json';
 import hi from './locales/hi/translation.json';
 import gu from './locales/gu/translation.json';
 import mr from './locales/mr/translation.json';
+import { SUPPORTED_LANGUAGES } from './utils/consts';
 
-// Detect preferred language from localStorage or browser
-const supportedLangs = ['en', 'hi', 'gu', 'mr'] as const;
-type SupportedLang = typeof supportedLangs[number];
+const FALLBACK_LANGUAGE = 'en';
+const STORAGE_KEY = 'lang';
 
-const stored = typeof window !== 'undefined' ? localStorage.getItem('lang') : null;
+const supported = (code: string | null | undefined) =>
+  SUPPORTED_LANGUAGES.some((language) => language.code === code) ? code! : FALLBACK_LANGUAGE;
 
-const browser = typeof navigator !== 'undefined' ? navigator.language?.split('-')[0] : null;
-const fallbackLng: SupportedLang = 'en';
-const initialLng: string = stored || browser || fallbackLng;
+// Storage can be blocked (private mode), where even reading throws.
+function savedChoice(): string | null {
+  try {
+    return typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+const browserLanguage = typeof navigator !== 'undefined' ? navigator.language?.split('-')[0] : null;
+const initialLanguage = supported(savedChoice() || browserLanguage);
 
 void i18n
   .use(initReactI18next)
@@ -25,56 +34,29 @@ void i18n
       gu: { translation: gu },
       mr: { translation: mr },
     },
-    lng: initialLng,
-    fallbackLng,
+    lng: initialLanguage,
+    fallbackLng: FALLBACK_LANGUAGE,
     interpolation: {
       escapeValue: false,
     },
     returnEmptyString: false,
   });
 
-// Persist language changes
-i18n.on('languageChanged', (lng: string) => {
+const setDocumentLanguage = (code: string) => {
+  if (typeof document !== 'undefined') document.documentElement.lang = code;
+};
+setDocumentLanguage(initialLanguage);
+i18n.on('languageChanged', setDocumentLanguage);
+
+/** The only way to change the language: keeps to the ones that exist and remembers the choice. */
+export function setLanguage(code: string) {
+  const language = supported(code);
   try {
-    localStorage.setItem('lang', lng);
-    const html = document.documentElement;
-    html.setAttribute('lang', lng);
+    localStorage.setItem(STORAGE_KEY, language);
   } catch {
-    // Storage can be blocked (private mode); the language still applies for this session.
+    // The language still applies for this visit.
   }
-});
-
-// If there's no stored preference and browser language isn't supported,
-// attempt a lightweight geolocation-based default (non-blocking).
-// Skipped for automation (the build-time prerender runs with navigator.webdriver set) so the prerendered HTML stays English.
-if (typeof window !== 'undefined' && !stored && !navigator.webdriver) {
-  (async () => {
-    try {
-      const res = await fetch('https://ipapi.co/json/');
-      if (!res.ok) return;
-      const data: { country?: string; region_code?: string; region?: string } = await res.json();
-      const country: string | undefined = data?.country;
-      const region: string = (data?.region_code || data?.region || '').toUpperCase();
-      // Regional mapping within India
-      // Reference ISO 3166-2:IN codes commonly used by ip providers (e.g., UP, MH, GJ, DL, RJ, MP, BR, HR, UT, HP, JH, CT, JK, CH)
-      let geoLang: SupportedLang = 'en';
-      if (country === 'IN') {
-        const hindiBelt = new Set(['UP','MP','RJ','BR','HR','UT','UK','HP','JH','DL','CH','CT','JK','LA']);
-        const gujarati = new Set(['GJ','DN','DD']); // Gujarat, Dadra & Nagar Haveli, Daman & Diu
-        const marathi = new Set(['MH']); // Maharashtra
-
-        if (gujarati.has(region)) geoLang = 'gu';
-        else if (marathi.has(region)) geoLang = 'mr';
-        else if (hindiBelt.has(region)) geoLang = 'hi';
-        else geoLang = 'en'; // Default within India -> English
-      }
-      if (i18n.language !== geoLang) {
-        void i18n.changeLanguage(geoLang);
-      }
-    } catch {
-      // Silent fail; fallback remains
-    }
-  })();
+  if (language !== i18n.language) void i18n.changeLanguage(language);
 }
 
 export default i18n;

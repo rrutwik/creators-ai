@@ -95,22 +95,11 @@ export function InstallPrompt() {
       
       // Wait for the user to respond to the prompt
       const { outcome } = await deferredPrompt.userChoice;
-      
-      // Log the user's choice (for analytics if needed)
-      console.log(`User ${outcome} the install prompt`);
-      
-      // Hide the prompt
-      handleDismiss();
+
+      // Either answer hides the prompt; a declined one comes back after the dismissal period.
+      if (outcome) handleDismiss();
     } catch (error) {
-      Sentry.captureException(error, {
-        extra: {
-          platform,
-          showPrompt,
-          deferredPrompt,
-          isInstalling,
-        },
-      });
-      console.error('Error during installation:', error);
+      Sentry.captureException(error, { extra: { platform } });
     } finally {
       setIsInstalling(false);
     }
@@ -135,11 +124,11 @@ export function InstallPrompt() {
   const getInstallInstructions = () => {
     switch (platform) {
       case 'ios':
-        return t('install.ios', 'Tap the share icon and select "Add to Home Screen" to install this app');
+        return t('install.ios');
       case 'android':
-        return t('install.android', 'Install this app for a better experience with offline support');
+        return t('install.android');
       default:
-        return t('install.web', 'Install this web app on your device for a better experience');
+        return t('install.web');
     }
   };
 

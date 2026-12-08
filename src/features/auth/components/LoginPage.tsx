@@ -1,8 +1,8 @@
 import { Card, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card';
-import Cookies from 'js-cookie';
-import { GoogleOAuthProvider } from '@react-oauth/google';
+import { GoogleOAuthProvider, type CredentialResponse } from '@react-oauth/google';
 import { useState } from 'react';
-import { getUserDetails, loginWithGoogle } from '../../../services/api';
+import { getUserDetails, loginWithGoogle, setSession } from '../../../services/api';
+import { PRIVACY_URL, TERMS_URL } from '../../../utils/consts';
 import { GoogleLoginComponent } from './GoogleLogin';
 import { useTranslation } from 'react-i18next';
 import type { User } from '../../../types/interfaces';
@@ -17,15 +17,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const { t, i18n } = useTranslation();
   const clientId = '201954194593-36t0nksh9jusg01k58et81ct27objt26.apps.googleusercontent.com';
   const [loginError, setLoginError] = useState<string | null>(null);
-  const loginFailedMessage = t('login.failed', { defaultValue: "We couldn't sign you in. Please try again." });
+  const loginFailedMessage = t('login.failed');
 
-  const handleLoginSuccess = async (response: any) => {
+  const handleLoginSuccess = async (response: CredentialResponse) => {
     setLoginError(null);
     try {
       const currentLanguage = i18n.language;
       const { data } = await loginWithGoogle({ ...response, language: currentLanguage });
-      Cookies.set('session_token', data.sessionToken, { expires: 1 });
-      Cookies.set('refresh_token', data.refreshToken, { expires: 1 });
+      setSession(data.sessionToken, data.refreshToken);
       const user = await getUserDetails(true);
       onLogin(user);
     } catch (error) {
@@ -38,7 +37,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     }
   };
 
-  const handleLoginError = (error: any) => {
+  const handleLoginError = (error: unknown) => {
     console.error('Login failed:', error);
     setLoginError(loginFailedMessage);
     toast.error(loginFailedMessage);
@@ -71,6 +70,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             </p>
           )}
           <GoogleLoginComponent handleLoginSuccess={handleLoginSuccess} handleLoginError={handleLoginError} />
+          <p className="px-6 pb-6 flex justify-center gap-4 text-xs text-muted-foreground">
+            <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
+              {t('landing.footer.privacy')}
+            </a>
+            <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
+              {t('landing.footer.terms')}
+            </a>
+          </p>
         </Card>
       </div>
     </GoogleOAuthProvider>

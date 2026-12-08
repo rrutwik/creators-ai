@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { toast } from 'sonner';
+import { setLanguage } from '../../../i18n';
+import * as Sentry from '../../../lib/sentry';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import { Button } from '../../../components/ui/button';
 import { Label } from '../../../components/ui/label';
@@ -15,16 +17,25 @@ import { avatarSrc } from '../../../services';
 
 interface ProfileModalProps {
   user: User | null;
-  language: string;
   onClose: () => void;
   onUserUpdated?: (user: User) => void;
 }
 
-export function ProfileModal({ user, onClose, onUserUpdated, language: selectedLanguage }: ProfileModalProps) {
+export function ProfileModal({ user, onClose, onUserUpdated }: ProfileModalProps) {
   const { t, i18n } = useTranslation();
-  const [language, setLanguage] = useState<string>(user?.language || selectedLanguage);
 
   if (!user) return null;
+
+  const changeLanguage = async (language: string) => {
+    setLanguage(language);
+    onUserUpdated?.({ ...user, language });
+    try {
+      await updateProfile({ language });
+    } catch (error) {
+      Sentry.captureException(error);
+      toast.error(t('profile.languageSaveFailed'));
+    }
+  };
 
   // In the app's language, not always English.
   const memberSince = new Date(user.createdAt).toLocaleDateString(i18n.language, { dateStyle: 'long' });
@@ -89,18 +100,9 @@ export function ProfileModal({ user, onClose, onUserUpdated, language: selectedL
                 <Languages className="w-4 h-4" />
                 {t('profile.language')}
               </Label>
-              <Select value={language} onValueChange={async (newLang) => {
-                setLanguage(newLang);
-                try {
-                  await updateProfile({ language: newLang });
-                } catch (err) {
-                  // ignore errors in UI for now
-                }
-                void i18n.changeLanguage(newLang);
-                onUserUpdated?.({ ...user, language: newLang });
-              }}>
-                <SelectTrigger className="h-11">
-                  <SelectValue placeholder="Select language" defaultValue={language} />
+              <Select value={i18n.language} onValueChange={(value) => void changeLanguage(value)}>
+                <SelectTrigger className="h-11" aria-label={t('profile.language')}>
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {SUPPORTED_LANGUAGES.map(lang => (

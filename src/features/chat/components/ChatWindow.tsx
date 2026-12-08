@@ -47,13 +47,15 @@ export function ChatWindow({ selectedBot, selectedChat, store, draftId, onToggle
 
   const chatUuid = selectedChat?.uuid;
   const conversationId = chatUuid ? store.idFor(chatUuid) : draftId;
-  const { messages, phase, loading, uuid } = useSyncExternalStore(store.subscribe, () => store.get(conversationId));
+  const { messages, phase, loading, failed, uuid } = useSyncExternalStore(store.subscribe, () => store.get(conversationId));
 
   const isSending = phase === ReplyPhase.SENDING;
   const isReplying = phase === ReplyPhase.STREAMING || phase === ReplyPhase.POLLING;
   const busy = isSending || isReplying;
+  const historyMissing = failed && messages.length === 0;
   // Sending before the saved messages arrive would show the chat without its history.
-  const canSend = !busy && !loading;
+  const guideRemoved = !selectedBot._id;
+  const canSend = !busy && !loading && !historyMissing && !guideRemoved;
   const inputValue = typed[conversationId] ?? '';
   const lastMessage = messages[messages.length - 1];
   const liveReply = isReplying && lastMessage?.role === MessageRole.ASSISTANT ? lastMessage : undefined;
@@ -174,7 +176,20 @@ export function ChatWindow({ selectedBot, selectedChat, store, draftId, onToggle
       {/* Messages */}
       <ScrollArea className="flex-1 overflow-y-auto w-full" onScrollCapture={handleScroll}>
         <div ref={contentRef} className="p-4 space-y-4 pb-4">
-          {messages.length === 0 && !busy && !loading && (
+          {messages.length === 0 && loading && (
+            <div className="flex items-center justify-center min-h-[300px]" role="status" aria-label={t('common.loading')}>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            </div>
+          )}
+
+          {historyMissing && !loading && (
+            <div className="flex flex-col items-center justify-center gap-4 min-h-[300px] text-center" role="alert">
+              <p className="text-muted-foreground">{t('chat.chatLoadFailed')}</p>
+              <Button onClick={() => chatUuid && void store.open(chatUuid)}>{t('chat.retry')}</Button>
+            </div>
+          )}
+
+          {messages.length === 0 && !busy && !loading && !failed && (
             <div className="flex items-center justify-center h-full min-h-[300px]">
               <div className="text-center max-w-md">
                 <div className="text-6xl mb-4">{selectedBot.avatar}</div>
@@ -190,7 +205,7 @@ export function ChatWindow({ selectedBot, selectedChat, store, draftId, onToggle
             messages={messages}
             selectedBot={selectedBot}
             liveMessageId={liveReply?._id}
-            onRetry={busy ? undefined : handleRetry}
+            onRetry={busy || guideRemoved ? undefined : handleRetry}
           />
 
           {showDots && (
@@ -233,7 +248,7 @@ export function ChatWindow({ selectedBot, selectedChat, store, draftId, onToggle
             enterKeyHint="send"
             style={{ WebkitUserSelect: 'text' }}
             onTouchStart={(e) => e.stopPropagation()}
-            disabled={busy}
+            disabled={busy || guideRemoved}
             aria-label={t('chat.placeholder', { name: selectedBot.name })}
           />
           <Button

@@ -21,13 +21,17 @@ export interface Conversation {
   messages: ChatMessage[];
   phase: ReplyPhase;
   loading: boolean;
+  /** The saved chat could not be read. */
+  failed: boolean;
 }
 
 export interface ChatStoreEvents {
   /** The message was saved and charged. */
   onAccepted: (conversationId: string, chat: { _id: string; uuid: string; name: string }, botId: string) => void;
   onTitle: (uuid: string, name: string) => void;
-  /** A reply finished or failed; the balance may have changed. */
+  /** The server reported the balance: after a charge, or after a refund. */
+  onCredits: (credits: number) => void;
+  /** A reply that was polled for is done; the balance may have changed. */
   onSettled: () => void;
   /** Gave up waiting for a reply. */
   onReplyLost: () => void;
@@ -36,7 +40,7 @@ export interface ChatStoreEvents {
 const POLL_INTERVAL_MS = 1500;
 const MAX_POLL_WAIT_MS = 90_000;
 const MAX_POLL_FAILURES = 3;
-const EMPTY_CONVERSATION: Conversation = { messages: [], phase: ReplyPhase.IDLE, loading: false };
+const EMPTY_CONVERSATION: Conversation = { messages: [], phase: ReplyPhase.IDLE, loading: false, failed: false };
 
 export class ChatStore {
   private conversations = new Map<string, Conversation>();
@@ -66,7 +70,7 @@ export class ChatStore {
   async open(uuid: string) {
     const id = this.idFor(uuid);
     if (this.get(id).phase !== ReplyPhase.IDLE) return;
-    this.update(id, { uuid, loading: true });
+    this.update(id, { uuid, loading: true, failed: false });
     const before = this.get(id).messages;
     try {
       const { data } = await getChatSession(uuid);
@@ -77,6 +81,7 @@ export class ChatStore {
     } catch (error) {
       Sentry.captureException(error, { extra: { chat: uuid } });
       console.error('Error fetching chat:', error);
+      this.update(id, { failed: true });
     } finally {
       this.update(id, { loading: false });
     }
@@ -133,8 +138,9 @@ export class ChatStore {
         const { chat, user_message, reply_id } = message.data;
         this.idByUuid.set(chat.uuid, id);
         const reply: ChatMessage = { _id: reply_id, role: MessageRole.ASSISTANT, type: MessageType.TEXT, text: '', updatedAt: new Date().toISOString() };
-        this.update(id, { uuid: chat.uuid, messages: [...messages, user_message, reply], phase: ReplyPhase.STREAMING });
+        this.update(id, { uuid: chat.uuid, messages: [...messages, user_message, reply], phase: ReplyPhase.STREAMING, failed: false });
         this.events().onAccepted(id, chat, botId);
+        this.events().onCredits(message.data.credits);
         break;
       }
       case ChatStreamEvent.DELTA: {
@@ -146,7 +152,7 @@ export class ChatStore {
       case ChatStreamEvent.ERROR: {
         const final = message.data.message;
         this.update(id, { messages: messages.map((m) => (m._id === final._id ? final : m)), phase: ReplyPhase.IDLE });
-        this.events().onSettled();
+        if (message.event === ChatStreamEvent.ERROR) this.events().onCredits(message.data.credits);
         break;
       }
       case ChatStreamEvent.TITLE:

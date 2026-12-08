@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { ChatDetails, ReligiousBot, User } from '../../types/interfaces';
 import { Avatar, AvatarImage, AvatarFallback } from '../ui/avatar';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { useTranslation } from 'react-i18next';
 import { avatarSrc } from '../../services';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../ui/dropdown-menu';
@@ -46,7 +47,6 @@ interface SidebarProps {
   onSelectBot: (bot: ReligiousBot) => void;
   onSelectChat: (chat: ChatDetails) => void;
   onShowProfile: () => void;
-  onShowHistory: () => void;
   onShowAddCredits: () => void;
   onShowSettings: () => void;
   onLogout: () => void;
@@ -61,14 +61,17 @@ interface SidebarProps {
   onLoadMoreHistory: () => void;
 }
 
-export const SideBarText = {
+const SideBarText = {
   bots: 'bots',
   history: 'history',
 } as const;
 
-export type SideBarTextType = typeof SideBarText[keyof typeof SideBarText];
+type SideBarTextType = typeof SideBarText[keyof typeof SideBarText];
 
 const LOW_CREDITS = 2;
+const TAB_CLASS = 'h-10 touch-manipulation data-[state=active]:bg-secondary dark:data-[state=active]:bg-secondary';
+// How many of each unit make up the next, for "3d ago" style times.
+const TIME_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [['second', 60], ['minute', 60], ['hour', 24], ['day', Infinity]];
 
 export function Sidebar({
   user,
@@ -91,23 +94,20 @@ export function Sidebar({
   loadingMoreHistory,
   onLoadMoreHistory,
 }: SidebarProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [activeSection, setActiveSection] = useState<SideBarTextType>(SideBarText.bots);
   const [renameTarget, setRenameTarget] = useState<ChatDetails | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<ChatDetails | null>(null);
 
   const formatTime = (date: string) => {
-    const now = new Date();
-    const diff = now.getTime() - new Date(date).getTime();
-    const seconds = Math.floor(diff / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-    const days = Math.floor(hours / 24);
-    if (days > 0) return `${days}d`;
-    if (hours > 0) return `${hours}h`;
-    if (minutes > 0) return `${minutes}m`;
-    return `${seconds}s`;
+    let value = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 1000));
+    let index = 0;
+    while (value >= TIME_UNITS[index][1]) {
+      value = Math.floor(value / TIME_UNITS[index][1]);
+      index += 1;
+    }
+    return new Intl.RelativeTimeFormat(i18n.language, { style: 'narrow' }).format(-value, TIME_UNITS[index][0]);
   };
 
   useEffect(() => {
@@ -175,36 +175,26 @@ export function Sidebar({
         </Button>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="px-4 py-3 border-b border-sidebar-border flex-shrink-0">
-        <div className="flex space-x-1" role="tablist">
-          <Button
-            role="tab"
-            aria-selected={activeSection === SideBarText.bots}
-            variant={activeSection === SideBarText.bots ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => setActiveSection(SideBarText.bots)}
-            className="flex-1 h-10 touch-manipulation"
-          >
-            {t('sidebar.religiousGuides')}
-          </Button>
-          <Button
-            role="tab"
-            aria-selected={activeSection === SideBarText.history}
-            variant={activeSection === SideBarText.history ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => setActiveSection(SideBarText.history)}
-            className="flex-1 h-10 touch-manipulation"
-          >
-            {t('sidebar.history')}
-          </Button>
+      <Tabs
+        value={activeSection}
+        onValueChange={(value) => setActiveSection(value as SideBarTextType)}
+        className="flex-1 min-h-0 gap-0"
+      >
+        {/* Navigation Tabs */}
+        <div className="px-4 py-3 border-b border-sidebar-border flex-shrink-0">
+          <TabsList className="w-full h-10 p-0 gap-1 bg-transparent">
+            <TabsTrigger value={SideBarText.bots} className={TAB_CLASS}>
+              {t('sidebar.religiousGuides')}
+            </TabsTrigger>
+            <TabsTrigger value={SideBarText.history} className={TAB_CLASS}>
+              {t('sidebar.history')}
+            </TabsTrigger>
+          </TabsList>
         </div>
-      </div>
 
-      {/* Content Area */}
-      <ScrollArea className="flex-1 min-h-0 px-4 py-4">
-        {activeSection === 'bots' ? (
-          <div className="space-y-3">
+        {/* Content Area */}
+        <ScrollArea className="flex-1 min-h-0 px-4 py-4">
+          <TabsContent value={SideBarText.bots} className="space-y-3">
             {religiousBots.map((bot) => (
               <div key={bot._id}>
                 <Button
@@ -223,16 +213,15 @@ export function Sidebar({
                 </Button>
               </div>
             ))}
-          </div>
-        ) : (
-          <div className="space-y-3">
+          </TabsContent>
+          <TabsContent value={SideBarText.history} className="space-y-3">
             {chatHistory.length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-8">
                 {t('sidebar.noChats', { defaultValue: 'No chats yet. Pick a guide to start one.' })}
               </p>
             )}
             {chatHistory.map((chat) => {
-              const bot = religiousBots.find(b => b._id === chat.chatbot_id._id);
+              const bot = religiousBots.find(b => b._id === chat.chatbot_id?._id);
               const isSelected = chat.uuid === selectedChat?.uuid;
               return (
                 <div key={chat.uuid} className="flex items-stretch gap-1">
@@ -247,7 +236,7 @@ export function Sidebar({
                       <div className="flex-1 text-left min-w-0">
                         <div className="font-medium text-sm truncate">{chat.name}</div>
                         <div className="text-xs text-muted-foreground truncate">
-                          {bot?.name} • {formatTime(chat.updatedAt)}
+                          {bot?.name ?? t('chat.guideRemoved')} • {formatTime(chat.updatedAt)}
                         </div>
                       </div>
                     </div>
@@ -287,9 +276,9 @@ export function Sidebar({
                   : t('sidebar.loadMore', { defaultValue: 'Load more' })}
               </Button>
             )}
-          </div>
-        )}
-      </ScrollArea>
+          </TabsContent>
+        </ScrollArea>
+      </Tabs>
 
       {/* User Profile & Logout (fixed at bottom) */}
       <div className="p-4 border-t border-sidebar-border bg-sidebar flex-shrink-0">

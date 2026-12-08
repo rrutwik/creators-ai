@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+# Environment files hold keys: set them in Cloudflare Pages, not in git.
+.env*
 
 # Editor directories and files
 .vscode/*

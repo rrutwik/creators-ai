@@ -8,6 +8,7 @@
     "done": "Done",
     "install": "Install",
     "notNow": "Not now",
+    "installing": "Installing...",
     "logout": "Logout",
     "profile": "Profile",
     "settings": "Settings",
@@ -16,7 +17,27 @@
   "settings": {
     "description": "Customise your CreatorsAI experience",
     "darkMode": "Dark mode",
-    "darkModeDesc": "Switch between light and dark themes"
+    "darkModeDesc": "Switch between light and dark themes",
+    "deleteAccount": "Delete account",
+    "deleteAccountTitle": "Delete your account?",
+    "deleteAccountDesc": "Your profile, chats and remaining credits will be permanently removed. This cannot be undone.",
+    "accountDeleted": "Your account has been deleted.",
+    "deleteAccountFailed": "Couldn't delete your account. Please try again."
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "body": "Please reload the page. If it keeps happening, try again later.",
+    "reload": "Reload",
+    "offlineTitle": "We can't reach CreatorsAI"
+  },
+  "update": {
+    "available": "A new version is available.",
+    "refresh": "Refresh"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "We couldn't find the page you were looking for.",
+    "back": "Back to CreatorsAI"
   },
   "theme": {
     "dark": " Dark",
@@ -44,7 +65,10 @@
     "historyLoadFailed": "Couldn't load more chats. Please try again.",
     "renameFailed": "Couldn't rename the chat. Please try again.",
     "deleteFailed": "Couldn't delete the chat. Please try again.",
-    "creditsLeft": "{{count}} credits left",
+    "creditsLeft_one": "{{count}} credit left",
+    "creditsLeft_other": "{{count}} credits left",
+    "chatLoadFailed": "We couldn't load this chat.",
+    "guideRemoved": "Guide no longer available",
     "creditsLow": "running low",
     "send": "Send message",
     "openMenu": "Open menu",
@@ -69,7 +93,10 @@
   },
   "install": {
     "title": "Install CreatorsAI",
-    "body": "Install our app for a better experience with offline access and native features."
+    "body": "Install our app for a better experience with offline access and native features.",
+    "ios": "Tap the share icon and select \"Add to Home Screen\" to install this app.",
+    "android": "Install this app for quicker access from your home screen.",
+    "web": "Install this web app on your device for a better experience."
   },
   "profile": {
     "title": "Profile",
@@ -85,15 +112,16 @@
     "language_en": "English",
     "language_hi": "Hindi",
     "language_gu": "Gujarati",
-    "language_mr": "Marathi"
+    "language_mr": "Marathi",
+    "languageSaveFailed": "Couldn't save your language. Please try again."
   },
   "addCredits": {
     "title": "Add Credits",
     "description": "Purchase chat credits. Payments may take up to 5 hours to reflect in your account.",
     "currentCredits": "Current Credits",
     "creditsToAdd": "Credits to add",
-    "amountLabel": "Amount ()",
-    "rate": "Rate: 0.50 per credit. Minimum 5.",
+    "amountLabel": "Amount (₹)",
+    "rate": "Rate: ₹0.50 per credit. Minimum ₹5.",
     "creditMeaning": "Each credit lets you send one heartfelt message to your beloved deity.",
     "payViaUpi": "Pay via UPI",
     "openUpiApp": "Open UPI App",
@@ -101,20 +129,14 @@
     "payingWillAdd": "Paying ₹{{amount}} will add {{credits}} credits to {{email}}. It can take up to 5 hours to reflect.",
     "generateQr": "Generate QR",
     "mostPopular": "Most popular",
-    "minMax": "Minimum ₹{{min}}, maximum ₹{{max}}"
-  },
-  "historyModal": {
-    "title": "Chat History",
-    "description": "Browse and manage your spiritual conversations",
-    "search": "Search conversations...",
-    "all": "All",
-    "exportAll": "Export All",
-    "conversationsFound": "{{count}} conversation{{suffix}} found"
-  },
-  "dates": {
-    "today": "Today",
-    "yesterday": "Yesterday",
-    "daysAgo": "{{count}} days ago"
+    "minMax": "Minimum ₹{{min}}, maximum ₹{{max}}",
+    "creditsCount_one": "{{count}} credit",
+    "creditsCount_other": "{{count}} credits",
+    "qrTitle": "UPI QR code",
+    "upiId": "UPI ID",
+    "copyUpiId": "Copy UPI ID",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy. Please copy it by hand."
   },
   "landing": {
     "nav": {
@@ -124,13 +146,29 @@
       "faq": "FAQ",
       "goToChat": "Go to Chat",
       "login": "Login",
-      "getStarted": "Get Started"
+      "getStarted": "Get Started",
+      "toggleTheme": "Toggle theme",
+      "menu": "Menu"
+    },
+    "mockup": {
+      "window": "CreatorsAI Console",
+      "greeting": "Greetings. I am here to share the wisdom of the Bhagavad Gita with you. What guidance or clarity do you seek today in your journey of karma and duty?",
+      "question": "How do I find peace of mind when everything around me feels so chaotic and stressful?",
+      "answer": "The Gita teaches us: <quote>\"Perform your duty, but do not seek the fruits of your actions.\"</quote> True peace arises when you surrender control of external outcomes and anchor yourself in your pure effort and present awareness.",
+      "placeholder": "Ask Lord Krishna for spiritual guidance..."
+    },
+    "footer": {
+      "product": "A <company>TechKarmic</company> product.",
+      "more": "More from TechKarmic:",
+      "privacy": "Privacy Policy",
+      "terms": "Terms"
     },
     "hero": {
       "title": "Connect with Divine Wisdom of Spiritual & Religious AI Guides",
       "subtitle": "Embark on a path of self-discovery, mindfulness, and enlightenment. Receive guidance and insights from AI representations of spiritual guides in your own language.",
       "cta": "Start Your Conversation",
       "subcta": "Explore Guides First",
+      "tagline": "AI-Powered Spiritual Wisdom",
       "stats": {
         "messages": "100k+ Messages Sent",
         "guides": "6 Spiritual Bots",
@@ -172,7 +210,9 @@
       "alHakeem": "Al-Hakeem",
       "alHakeemDesc": "Representing Islam, providing spiritual wisdom, peace, and moral guidance from Islamic traditions.",
       "torahScholar": "Torah Scholar",
-      "torahScholarDesc": "Representing Judaism, offering insights into Torah scriptures, wisdom, and traditional teachings."
+      "torahScholarDesc": "Representing Judaism, offering insights into Torah scriptures, wisdom, and traditional teachings.",
+      "badge": "AI Deity",
+      "learnMore": "Learn more about this guide"
     },
     "howItWorks": {
       "title": "How It Works",

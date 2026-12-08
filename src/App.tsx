@@ -4,17 +4,16 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
-  useLocation,
   Navigate,
   Outlet,
 } from "react-router-dom";
 import { LoginPage } from "./features/auth/components/LoginPage";
 import { Toaster } from "./components/ui/sonner";
-import { getUserDetails, logout, updateProfile } from "./services/api";
-import Cookies from "js-cookie";
+import { Button } from "./components/ui/button";
+import { clearSession, getAccessToken, getRefreshToken, getUserDetails, logout, SessionExpiredError, updateProfile } from "./services/api";
 import type { User } from "./types/interfaces";
 import { useTranslation } from "react-i18next";
-import i18n from "./i18n";
+import i18n, { setLanguage } from "./i18n";
 import type { THEME_MODES } from "./utils/consts";
 import { LanguageSwitcher } from "./components/hooks/LanguageSwitcher";
 import {
@@ -38,11 +37,15 @@ import { SEO } from "./components/SEO";
 const ChatInterface = lazy(() => import("./features/chat/components/ChatInterface"));
 const AdminChatBot = lazy(() => import("./features/admin/AdminChatBot"));
 
+const trackUser = (user: User) =>
+  setAnalyticsUser({ id: user._id, language: user.language, credits: user.credits });
+
 export default function App() {
   const { t } = useTranslation();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [language, setLanguage] = useState<string>(i18n.language);
+  // The server could not be asked who this is. The sign-in is kept and the user may try again.
+  const [authFailed, setAuthFailed] = useState(false);
   const hasCheckedAuth = useRef(false);
   const [theme, setTheme] = useState<THEME_MODES>(() => {
     const saved = localStorage.getItem("theme");
@@ -55,39 +58,38 @@ export default function App() {
 
   useEffect(() => {
     initGA();
+    i18n.on("languageChanged", trackLanguageChange);
+    return () => i18n.off("languageChanged", trackLanguageChange);
+  }, []);
+
+  const checkAuth = useCallback(async () => {
+    setAuthFailed(false);
+    if (!getAccessToken() && !getRefreshToken()) {
+      setIsAuthenticated(false);
+      return;
+    }
+    try {
+      const userData = await getUserDetails(true);
+      setUser(userData);
+      if (userData.language) setLanguage(userData.language);
+      // GA4: set user for restored sessions
+      trackUser(userData);
+      setIsAuthenticated(true);
+    } catch (error) {
+      if (error instanceof SessionExpiredError) {
+        setIsAuthenticated(false);
+        return;
+      }
+      console.error("Could not check the sign-in:", error);
+      setAuthFailed(true);
+    }
   }, []);
 
   useEffect(() => {
     if (hasCheckedAuth.current) return;
     hasCheckedAuth.current = true;
-    const checkAuth = async () => {
-      try {
-        const userData = await getUserDetails(true);
-        setUser(userData);
-        const lng = userData.language || "en";
-        if (i18n.language !== lng) {
-          void i18n.changeLanguage(lng);
-        }
-        // GA4: set user for restored sessions
-        setAnalyticsUser({
-          id: userData._id,
-          email: userData.email,
-          language: userData.language,
-          first_name: userData.first_name,
-          last_name: userData.last_name,
-          credits: userData.credits,
-        });
-        setIsAuthenticated(true);
-      } catch (error) {
-        console.log("User not authenticated, removing cookies", error);
-        setIsAuthenticated(false);
-        Cookies.remove("session_token");
-        Cookies.remove("refresh_token");
-      }
-    };
-
-    checkAuth();
-  }, []);
+    void checkAuth();
+  }, [checkAuth]);
 
   // Apply theme to <html> and persist
   useEffect(() => {
@@ -98,46 +100,37 @@ export default function App() {
       root.classList.remove("dark");
     }
     localStorage.setItem("theme", theme);
-    // GA4: track theme change
-    trackThemeChange(theme);
   }, [theme]);
 
-  useEffect(() => {
-    trackLanguageChange(language);
-  }, [language]);
+  const changeTheme = useCallback((next: THEME_MODES) => {
+    setTheme(next);
+    trackThemeChange(next);
+  }, []);
 
   const handleLogin = useCallback((userData: User) => {
     try {
       if (!userData) return;
       setUser(userData);
-      if (userData?.language) {
-        const lng = userData.language;
-        if (i18n.language !== lng) {
-          void i18n.changeLanguage(lng);
-        // keep local state in sync + track
-        setLanguage(lng);
-        trackLanguageChange(lng);
-      }
-    } else {
-      updateProfile({ language: i18n.language });
+      if (userData.language) setLanguage(userData.language);
+      else void updateProfile({ language: i18n.language });
+
+      setIsAuthenticated(true);
+
+      // GA4: login event + set user
+      trackUser(userData);
+      trackLogin("google");
+    } catch (error) {
+      Sentry.captureException(error);
+      console.error("Login error:", error);
     }
+  }, []);
 
-    setIsAuthenticated(true);
-
-    // GA4: login event + set user
-    setAnalyticsUser({
-      id: userData._id,
-      email: userData.email,
-      language: userData.language,
-      first_name: userData.first_name,
-      last_name: userData.last_name,
-      credits: userData.credits,
-    });
-    trackLogin("google");
-  } catch (error) {
-    Sentry.captureException(error);
-    console.error("Login error:", error);
-  }
+  // Forgets the signed-in user here; the server side is already done.
+  const endSession = useCallback(() => {
+    clearSession();
+    setUser(null);
+    setIsAuthenticated(false);
+    clearUser();
   }, []);
 
   const handleLogout = useCallback(async () => {
@@ -146,20 +139,11 @@ export default function App() {
     } catch (error) {
       console.error("Logout error:", error);
     } finally {
-      setUser(null);
-      setIsAuthenticated(false);
-      console.log("handleLogout Removing cookies");
-      Cookies.remove("session_token");
-      Cookies.remove("refresh_token");
-      clearUser();
+      endSession();
       // GA4: track logout
       trackLogoutEvent();
     }
-  }, []);
-
-  useEffect(() => {
-    // This effect can be used for any side effects related to language or auth changes
-  }, [language, isAuthenticated]);
+  }, [endSession]);
 
   // NOTE: the route guards and the page body below are plain functions that return elements, not components
   // declared inside App. A component declared inside App gets a new identity on every render, which made React
@@ -175,38 +159,27 @@ export default function App() {
     </div>
   );
 
+  const authFailedScreen = (
+    <div className="min-h-screen bg-background flex items-center justify-center p-6">
+      <div className="text-center max-w-sm" role="alert">
+        <h1 className="text-xl font-semibold mb-2">{t("errors.offlineTitle")}</h1>
+        <p className="text-muted-foreground mb-6">{t("chat.loadFailedBody")}</p>
+        <Button onClick={() => void checkAuth()}>{t("chat.retry")}</Button>
+      </div>
+    </div>
+  );
+
   // Guard for authenticated routes
   const guardProtected = (children: ReactNode): ReactNode => {
-    if (isAuthenticated === null) {
-      return loadingScreen;
-    }
-
-    if (!isAuthenticated) {
-      return <Navigate to="/login" replace />;
-    }
-
+    if (authFailed) return authFailedScreen;
+    if (isAuthenticated === null) return loadingScreen;
+    if (!isAuthenticated) return <Navigate to="/login" replace />;
     return <>{children}</>;
   };
 
-  // Guard for admin-only routes
-  const guardAdmin = (children: ReactNode): ReactNode => {
-    if (isAuthenticated === null) {
-      return loadingScreen;
-    }
-
-    if (!isAuthenticated) {
-      return (
-        <Navigate to="/login" state={{ from: location.pathname }} replace />
-      );
-    }
-
-    // Add additional admin role check here if needed
-    // if (!user?.isAdmin) {
-    //   return <Navigate to="/unauthorized" replace />;
-    // }
-
-    return <>{children}</>;
-  };
+  // Guard for admin-only routes, inside the protected ones
+  const guardAdmin = (children: ReactNode): ReactNode =>
+    user?.is_admin ? <>{children}</> : <Navigate to="/chat" replace />;
 
   const renderAppContent = () => (
     <div className="min-h-screen bg-background">
@@ -220,7 +193,7 @@ export default function App() {
               user={user}
               onLogout={handleLogout}
               theme={theme}
-              setTheme={setTheme}
+              setTheme={changeTheme}
             />
           }
         />
@@ -240,7 +213,7 @@ export default function App() {
                   path="/login"
                   noindex
                 />
-                <LanguageSwitcher language={language} onChange={setLanguage} />
+                <LanguageSwitcher />
                 <LoginPage onLogin={handleLogin} />
               </div>
             )
@@ -268,9 +241,9 @@ export default function App() {
                 component={ChatInterface}
                 user={user}
                 onLogout={handleLogout}
+                onAccountDeleted={endSession}
                 theme={theme}
-                setTheme={setTheme}
-                language={language}
+                setTheme={changeTheme}
                 onUserUpdated={setUser}
               />
             }
@@ -278,10 +251,7 @@ export default function App() {
           {/* Admin routes */}
           <Route element={guardAdmin(<Outlet />)}>
             <Route path="/admin/chatbot" element={
-              <LazyLoadComponent
-                component={AdminChatBot}
-                user={user}
-              />
+              <LazyLoadComponent component={AdminChatBot} />
             } />
           </Route>
         </Route>
@@ -289,7 +259,7 @@ export default function App() {
         {/* Unknown URLs get a real (noindex) not-found page instead of a redirect to "/" */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-      <Toaster />
+      <Toaster theme={theme} />
     </div>
   );
 

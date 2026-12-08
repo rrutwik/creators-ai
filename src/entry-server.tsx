@@ -71,11 +71,26 @@ export function render(path: string): PrerenderedPage {
   };
 }
 
+/**
+ * The single-page app's fallback: an empty page that public/_redirects serves for the app's screens.
+ * index.html cannot do this job because it holds the prerendered landing page. Not indexed, not in the sitemap.
+ */
+export function renderAppShell(): PrerenderedPage {
+  return {
+    path: "/app",
+    url: `${SITE_URL}/app`,
+    title: "CreatorsAI",
+    description: DEFAULT_DESCRIPTION,
+    lastmod: LANDING_UPDATED,
+    noindex: true,
+    html: "",
+  };
+}
+
 export function renderNotFound(): PrerenderedPage {
   // The HTML is empty on purpose. Cloudflare Pages serves 404.html (with a 404 status) for every URL
-  // without a prerendered page, including real app routes such as /chat. The app boots from this shell
-  // and renders the right screen (or its own NotFoundPage), so "page not found" markup here would flash
-  // on valid app routes. Google only needs the 404 status plus noindex.
+  // without a page of its own; the app boots from it and renders its own NotFoundPage.
+  // Google only needs the 404 status plus noindex.
   const html = "";
   return {
     path: "/404",

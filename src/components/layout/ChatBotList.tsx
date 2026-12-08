@@ -121,18 +121,20 @@ export function ChatBotListForm({
                         {expandedPrompts.has(counselor._id) ? (
                           <>
                             <FileText className="w-3 h-3 mr-1" />
-                            Raw
+                            Collapse
                           </>
                         ) : (
                           <>
                             <Eye className="w-3 h-3 mr-1" />
-                            Preview
+                            Show full
                           </>
                         )}
                       </Button>
                     </div>
                     {expandedPrompts.has(counselor._id) ? (
-                      <div className="text-sm bg-muted rounded mt-1 overflow-hidden p-3"></div>
+                      <p className="text-sm bg-muted rounded mt-1 p-3 whitespace-pre-wrap break-words">
+                        {counselor.prompt}
+                      </p>
                     ) : (
                       <p className="text-sm bg-muted p-2 rounded mt-1 line-clamp-2">
                         {counselor.prompt.length > 100

@@ -3,9 +3,12 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "vite --port 3001",
-    "build": "tsc -b && vite build --mode production && node scripts/prerender.mjs",
+    "build": "npm run lint && tsc -b && vite build --mode production && node scripts/prerender.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

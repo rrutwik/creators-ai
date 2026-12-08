@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getGuideById } from "../../content/guides";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { setLanguage } from "../../i18n";
+import { trackHomeVisit } from "../../lib/metaPixel";
+import type { User } from "../../types/interfaces";
 import {
   Sun,
   Moon,
@@ -18,7 +21,7 @@ import {
   X
 } from "lucide-react";
 import { useSEO } from "../../components/hooks/useSEO";
-import type { THEME_MODES } from "../../utils/consts";
+import { PRIVACY_URL, SUPPORTED_LANGUAGES, TERMS_URL, type THEME_MODES } from "../../utils/consts";
 import {
   DEFAULT_DESCRIPTION,
   DEFAULT_KEYWORDS,
@@ -28,7 +31,7 @@ import {
 } from "../../utils/seo";
 
 interface LandingPageProps {
-  user: any;
+  user: User | null;
   onLogout: () => void;
   theme: THEME_MODES;
   setTheme: (theme: THEME_MODES) => void;
@@ -119,9 +122,8 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
     schema: buildLandingSchema(getFaqs(t)),
   });
 
-  const handleLanguageChange = (lng: string) => {
-    i18n.changeLanguage(lng);
-  };
+  // The Meta Pixel counts home page visits and is loaded nowhere else.
+  useEffect(() => trackHomeVisit(), []);
 
   const navigateToApp = () => {
     if (user) {
@@ -142,12 +144,12 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
       <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/80 backdrop-blur-md transition-all">
         <div className="container mx-auto px-4 md:px-6 h-16 flex items-center justify-between">
           {/* Logo */}
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate("/")}>
-            <span className="text-2xl">🙏</span>
+          <button type="button" className="flex items-center gap-2 cursor-pointer" onClick={() => navigate("/")}>
+            <span className="text-2xl" aria-hidden="true">🙏</span>
             <span className="font-extrabold text-xl tracking-tight bg-gradient-to-r from-primary to-muted-foreground bg-clip-text text-transparent">
               CreatorsAI
             </span>
-          </div>
+          </button>
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-6">
@@ -171,16 +173,15 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
             <div className="flex items-center gap-1 border border-border/60 rounded-md px-2 py-1 bg-card/50">
               <Globe className="h-4 w-4 text-muted-foreground" />
               <select
-                aria-label="Language Selector"
+                aria-label={t("profile.language")}
                 id="language-select-desktop"
                 value={i18n.language}
-                onChange={(e) => handleLanguageChange(e.target.value)}
+                onChange={(e) => setLanguage(e.target.value)}
                 className="text-xs bg-transparent border-none outline-none cursor-pointer pr-1 py-0.5 text-foreground font-medium"
               >
-                <option value="en">English</option>
-                <option value="hi">हिन्दी</option>
-                <option value="gu">ગુજરાતી</option>
-                <option value="mr">मराठी</option>
+                {SUPPORTED_LANGUAGES.map((language) => (
+                  <option key={language.code} value={language.code}>{language.label}</option>
+                ))}
               </select>
             </div>
 
@@ -189,7 +190,8 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
               id="theme-toggle-desktop"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               className="p-2 border border-border/60 rounded-md hover:bg-muted/50 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              title="Toggle theme"
+              title={t("landing.nav.toggleTheme")}
+              aria-label={t("landing.nav.toggleTheme")}
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -208,7 +210,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
           <div className="flex md:hidden items-center gap-2">
             <button
               id="theme-toggle-mobile-quick"
-              aria-label="Toggle theme"
+              aria-label={t("landing.nav.toggleTheme")}
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               className="p-2 text-muted-foreground hover:text-foreground cursor-pointer"
             >
@@ -216,7 +218,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
             </button>
             <button
               id="hamburger-menu"
-              aria-label="Menu"
+              aria-label={t("landing.nav.menu")}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 text-muted-foreground hover:text-foreground cursor-pointer"
@@ -267,22 +269,21 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
                 {/* Language Select */}
                 <div className="flex items-center justify-between gap-2 border border-border/60 rounded-md px-3 py-2 bg-card/50">
                   <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                    <Globe className="h-3.5 w-3.5" /> Language
+                    <Globe className="h-3.5 w-3.5" /> {t("profile.language")}
                   </span>
                   <select
-                    aria-label="Language Selector"
+                    aria-label={t("profile.language")}
                     id="language-select-mobile"
                     value={i18n.language}
                     onChange={(e) => {
-                      handleLanguageChange(e.target.value);
+                      setLanguage(e.target.value);
                       setMobileMenuOpen(false);
                     }}
                     className="text-xs bg-transparent border-none outline-none font-semibold cursor-pointer text-foreground"
                   >
-                    <option value="en">English</option>
-                    <option value="hi">हिन्दी</option>
-                    <option value="gu">ગુજરાતી</option>
-                    <option value="mr">मराठी</option>
+                    {SUPPORTED_LANGUAGES.map((language) => (
+                      <option key={language.code} value={language.code}>{language.label}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -309,7 +310,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
           {/* Tagline */}
           <div className="inline-flex items-center gap-2 border border-primary/10 rounded-full px-4 py-1.5 bg-primary/5 text-xs font-semibold text-primary mb-6 animate-pulse">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>AI-Powered Spiritual Wisdom</span>
+            <span>{t("landing.hero.tagline")}</span>
           </div>
 
           {/* Heading H1 (Single H1 on page for SEO) */}
@@ -369,7 +370,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
                 <span className="h-3 w-3 rounded-full bg-red-400"></span>
                 <span className="h-3 w-3 rounded-full bg-yellow-400"></span>
                 <span className="h-3 w-3 rounded-full bg-green-400"></span>
-                <span className="text-xs font-semibold text-muted-foreground ml-2">CreatorsAI Console</span>
+                <span className="text-xs font-semibold text-muted-foreground ml-2">{t("landing.mockup.window")}</span>
               </div>
               <div className="h-4 w-28 bg-border/40 rounded"></div>
             </div>
@@ -404,14 +405,14 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
                       🙏
                     </div>
                     <div className="border border-border/40 rounded-2xl rounded-tl-none px-4 py-3 bg-card text-sm shadow-sm leading-relaxed">
-                      Greetings. I am here to share the wisdom of the Bhagavad Gita with you. What guidance or clarity do you seek today in your journey of karma and duty?
+                      {t("landing.mockup.greeting")}
                     </div>
                   </div>
 
                   {/* User Message */}
                   <div className="flex items-start gap-3 max-w-[85%] ml-auto justify-end">
                     <div className="border border-primary/10 rounded-2xl rounded-tr-none px-4 py-3 bg-primary text-primary-foreground text-sm shadow-sm leading-relaxed">
-                      How do I find peace of mind when everything around me feels so chaotic and stressful?
+                      {t("landing.mockup.question")}
                     </div>
                     <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-xs shrink-0 text-primary-foreground">
                       👤
@@ -424,17 +425,18 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
                       🙏
                     </div>
                     <div className="border border-border/40 rounded-2xl rounded-tl-none px-4 py-3 bg-card text-sm shadow-sm leading-relaxed">
-                      The Gita teaches us: <span className="font-semibold text-primary">"Perform your duty, but do not seek the fruits of your actions."</span> True peace arises when you surrender control of external outcomes and anchor yourself in your pure effort and present awareness.
+                      <Trans i18nKey="landing.mockup.answer" components={{ quote: <span className="font-semibold text-primary" /> }} />
                     </div>
                   </div>
                 </div>
 
                 {/* Input Bar Mockup */}
                 <div className="border border-border/80 rounded-xl px-4 py-2 flex items-center justify-between bg-muted/10 mt-4 gap-2">
-                  <span className="text-xs text-muted-foreground">Ask Lord Krishna for spiritual guidance...</span>
-                  <button className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+                  <span className="text-xs text-muted-foreground">{t("landing.mockup.placeholder")}</span>
+                  {/* A picture of a button, so it is not one: it does nothing. */}
+                  <span className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center" aria-hidden="true">
                     <ArrowRight className="h-4 w-4" />
-                  </button>
+                  </span>
                 </div>
               </div>
             </div>
@@ -519,7 +521,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
                     {guide.avatar}
                   </div>
                   <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${guide.badgeColor}`}>
-                    AI Deity
+                    {t("landing.guides.badge")}
                   </span>
                 </div>
 
@@ -540,7 +542,7 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
                     to={`/guides/${getGuideById(guide.id)!.slug}`}
                     className="mt-3 text-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
                   >
-                    {t("landing.guides.learnMore", { defaultValue: "Learn more about this guide" })}
+                    {t("landing.guides.learnMore")}
                   </Link>
                 )}
               </div>
@@ -752,14 +754,14 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
 
           <div className="text-center md:text-left order-last md:order-none space-y-1">
             <p className="text-xs text-muted-foreground">
-              &copy; {new Date().getFullYear()} CreatorsAI · A{" "}
-              <a href="https://techkarmic.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                TechKarmic
-              </a>{" "}
-              product.
+              &copy; {new Date().getFullYear()} CreatorsAI ·{" "}
+              <Trans
+                i18nKey="landing.footer.product"
+                components={{ company: <a href="https://techkarmic.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" /> }}
+              />
             </p>
             <p className="text-[11px] text-muted-foreground">
-              More from TechKarmic:{" "}
+              {t("landing.footer.more")}{" "}
               <a href="https://postiq.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">PostIQ</a>
               {" · "}
               <a href="https://codes.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">Indian Codes Hub</a>
@@ -783,11 +785,11 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
             <a href="#faq" className="hover:text-primary transition-colors">
               {t("landing.nav.faq")}
             </a>
-            <a href="https://techkarmic.com/privacy-policy" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
-              {t("landing.footer.privacy", { defaultValue: "Privacy Policy" })}
+            <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              {t("landing.footer.privacy")}
             </a>
-            <a href="https://techkarmic.com/terms" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
-              {t("landing.footer.terms", { defaultValue: "Terms" })}
+            <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+              {t("landing.footer.terms")}
             </a>
           </div>
         </div>

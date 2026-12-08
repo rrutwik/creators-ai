@@ -15,8 +15,8 @@ import type {
   CreateChatBotRequest,
   UpdateChatBotRequest,
 } from "../../types/interfaces";
-import MDEditor from "@uiw/react-md-editor";
-import { useTheme } from "next-themes";
+// The build without code highlighting: prompts are prose, and highlighting adds a large download.
+import MDEditor from "@uiw/react-md-editor/nohighlight";
 
 interface ChatBotFormProps {
   chatBot?: ChatBot | null;
@@ -33,7 +33,8 @@ export function ChatBotForm({
   onCancel,
   isLoading = false,
 }: ChatBotFormProps) {
-  const { theme } = useTheme();
+  // The editor takes its colours from the app's theme class.
+  const colorMode = document.documentElement.classList.contains("dark") ? "dark" : "light";
   const [formData, setFormData] = useState<UpdateChatBotRequest>({
     _id: chatBot?._id || "",
     id: chatBot?.id || "",
@@ -69,11 +70,7 @@ export function ChatBotForm({
 
     if (!validateForm()) return;
 
-    const submitData = chatBot
-      ? { ...formData, prompt }
-      : { ...formData, prompt };
-
-    await onSubmit(submitData);
+    await onSubmit({ ...formData, prompt });
   };
 
   const handleChange = (field: string, value: string) => {
@@ -184,7 +181,7 @@ export function ChatBotForm({
 
           <div className="space-y-2">
             <Label htmlFor="prompt">Prompt (Markdown supported)</Label>
-            <div className="w-full" data-color-mode={theme}>
+            <div className="w-full" data-color-mode={colorMode}>
               <MDEditor
                 value={prompt}
                 onChange={(value: string | undefined) => setPrompt(value || "")}

@@ -5,6 +5,7 @@
 // How: bundle src/entry-server.tsx for Node with Vite's SSR build, then for each route from listRoutes():
 //   "/"               -> dist/index.html
 //   "/guides/<slug>"  -> dist/guides/<slug>.html   (Cloudflare Pages serves these with 200 and no 308 redirect)
+//   app screens       -> dist/app.html             (one empty shell; public/_redirects serves it for /chat etc.)
 // The sitemap is written from the same route list, so it can never drift from the pages that exist.
 // No headless browser is needed.
 import { build } from "vite";
@@ -76,7 +77,8 @@ function buildPage(page) {
 
 const pages = entry.listRoutes().map((route) => entry.render(route));
 
-for (const page of pages) {
+// The app shell is written like the public pages but stays out of the sitemap below.
+for (const page of [...pages, entry.renderAppShell()]) {
   const file =
     page.path === "/"
       ? path.join(distDir, "index.html")

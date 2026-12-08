@@ -1,69 +1,41 @@
-# React + TypeScript + Vite
+# CreatorsAI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Web app (installable PWA) for chatting with AI spiritual guides, in English, Hindi, Gujarati and Marathi.
+React 19 + Vite, served by Cloudflare Pages. The API is the `backend` repo, at `https://backend-api.techkarmic.com`.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Node 22.12 or newer (`.nvmrc`).
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      ...tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      ...tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      ...tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```
+npm install
+npm run dev      # http://localhost:3001
+npm run lint
+npm run build    # lint, type check, build, then prerender the public pages into dist/
+npm run preview
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+`VITE_API_BASE_URL` points the app at another backend, such as a local one. Without it the app, local
+development included, uses production.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Deploy
 
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Pushing to `main` deploys to production. GitHub Actions runs `npm run build` on every push and pull request;
+Cloudflare Pages runs the same command, so a lint or type error stops the deploy.
+
+Set `SENTRY_AUTH_TOKEN` in Cloudflare Pages to upload source maps to Sentry. They are deleted after the
+upload and are not built without the token.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/features/` | Screens: landing, guides, login, chat, settings, admin |
+| `src/services/api.ts` | API calls, session cookies, token refresh |
+| `src/services/chatStream.ts` | Streaming replies; event names mirror the backend's `utils/sse.ts` |
+| `src/locales/` | Text. A new string goes in all four files |
+| `scripts/prerender.mjs` | Writes the public pages, `404.html`, `app.html` and the sitemap |
+| `public/_redirects` | App screens served by `app.html`. A new screen in `App.tsx` needs a line |
+| `public/_headers` | Security and cache headers. A new third-party host goes in the policy |
+
+The admin screen at `/admin/chatbot` appears for users the API marks `is_admin`.

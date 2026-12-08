@@ -52,19 +52,6 @@
 
   <!-- PWA Manifest -->
   <link rel="manifest" href="/manifest.json">
-  <style>
-    /* Prevent mobile zoom on input focus */
-    @media screen and (max-width: 768px) {
-
-      input,
-      textarea,
-      select,
-      button {
-        font-size: 16px !important;
-      }
-    }
-  </style>
-
   <!-- Apple Touch Icons -->
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 
@@ -100,32 +87,10 @@
       }
     }
   </style>
-  <!-- Meta Pixel Code -->
-  <script>
-    // Load the pixel after the page has loaded so it never blocks first paint.
-    window.addEventListener('load', function () { setTimeout(function () {
-    !function (f, b, e, v, n, t, s) {
-      if (f.fbq) return; n = f.fbq = function () {
-        n.callMethod ?
-          n.callMethod.apply(n, arguments) : n.queue.push(arguments)
-      };
-      if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0';
-      n.queue = []; t = b.createElement(e); t.async = !0;
-      t.src = v; s = b.getElementsByTagName(e)[0];
-      s.parentNode.insertBefore(t, s)
-    }(window, document, 'script',
-      'https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init', '749222448006827');
-    fbq('track', 'PageView');
-    }, 1500); });
-  </script>
 </head>
 
 
 <body>
-  <noscript><img height="1" width="1" style="display:none"
-    src="https://www.facebook.com/tr?id=749222448006827&ev=PageView&noscript=1" /></noscript>
-  <!-- End Meta Pixel Code -->
   <div id="root"><!--app-html-->
     <!-- Loader shown until React takes over (scripts/prerender.mjs replaces this block with the landing page HTML) -->
     <div id="loader">

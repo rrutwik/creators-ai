@@ -1,0 +1,8 @@
+# Cloudflare Pages. The app's screens are drawn in the browser, so they all get the empty app page
+# (dist/app.html) with status 200. A new screen in App.tsx needs a line here.
+# Everything else still gets 404.html.
+# No "/*" rule: Pages applies these before looking for files, so it would also swallow the scripts and styles.
+# The target has no ".html" because Pages redirects .html addresses to the short form.
+/login    /app    200
+/chat     /app    200
+/admin/*  /app    200

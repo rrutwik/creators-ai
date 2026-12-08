@@ -7,6 +7,8 @@ import type { User } from '../../../types/interfaces';
 import { useTranslation } from 'react-i18next';
 import { generateUpiUrl } from '../../../services';
 import { QRCodeSVG } from 'qrcode.react';
+import { Copy } from 'lucide-react';
+import { toast } from 'sonner';
 
 // On-screen size of the payment QR code.
 const QR_SIZE_PX = 176;
@@ -17,6 +19,8 @@ const MIN_RUPEES = 5;
 const MAX_RUPEES = 2500;
 const DEFAULT_RUPEES = 50;
 const CREDITS_PER_RUPEE = 2;
+// Where the money goes. Shown to the user, who may prefer to type or paste it in their UPI app.
+const UPI_ID = 'rutwik2808-1@okaxis';
 
 interface AddCreditsModalProps {
   user: User;
@@ -38,12 +42,21 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
     }
   }, [open]);
 
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(t('addCredits.copied'));
+    } catch {
+      toast.error(t('addCredits.copyFailed'));
+    }
+  };
+
   const creditsFromAmount = rupeesToPay * CREDITS_PER_RUPEE;
   const upiUrl = useMemo(() => {
     const note = `Add ${creditsFromAmount} credits - ${user.email}`;
     const amount = rupeesToPay;
     return generateUpiUrl(
-      'rutwik2808-1@okaxis',
+      UPI_ID,
       'CreatorsAI',
       amount,
       note
@@ -106,7 +119,7 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
                 disabled={confirmed}
               />
               <div className="flex items-center px-3 rounded-md bg-muted text-sm whitespace-nowrap">
-                {creditsFromAmount} credits
+                {t('addCredits.creditsCount', { count: creditsFromAmount })}
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -140,7 +153,7 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
                   value={upiUrl}
                   size={QR_SIZE_PX}
                   marginSize={QR_MARGIN_MODULES}
-                  title="UPI QR Code"
+                  title={t('addCredits.qrTitle')}
                   className="rounded-md border"
                 />
                 <div className="flex gap-2 w-full">
@@ -153,13 +166,18 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
                   <Button
                     variant="outline"
                     className="flex-1 h-11"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(upiUrl);
-                      } catch { }
-                    }}
+                    onClick={() => void copy(upiUrl)}
                   >
                     {t('addCredits.copyLink')}
+                  </Button>
+                </div>
+                <div className="flex items-center justify-between gap-2 w-full rounded-md bg-muted px-3 py-2">
+                  <span className="min-w-0 text-sm">
+                    <span className="block text-xs text-muted-foreground">{t('addCredits.upiId')}</span>
+                    <span className="block break-all font-medium">{UPI_ID}</span>
+                  </span>
+                  <Button variant="ghost" size="icon" onClick={() => void copy(UPI_ID)} aria-label={t('addCredits.copyUpiId')}>
+                    <Copy className="w-4 h-4" />
                   </Button>
                 </div>
                 <div className="text-xs text-muted-foreground text-center">

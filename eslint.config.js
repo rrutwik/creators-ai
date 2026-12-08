@@ -22,6 +22,11 @@ export default tseslint.config([
     rules: {
       '@typescript-eslint/no-unused-vars': 'off',
       'no-unused-vars': 'off',
+      // The UI kit exports its class builders next to the components that use them.
+      'react-refresh/only-export-components': [
+        'error',
+        { allowConstantExport: true, allowExportNames: ['badgeVariants', 'buttonVariants'] },
+      ],
     },
   },
 ])

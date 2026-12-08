@@ -1,7 +1,7 @@
 // Reads POST /chat/message/stream (Server-Sent Events). EventSource cannot POST or send a Bearer
 // header, so the stream is read with fetch.
 import type { ChatMessage } from '../types/interfaces';
-import { BASE_URL, getAccessToken, refreshAccessToken } from './api';
+import { BASE_URL, getAccessToken, refreshOrSignOut } from './api';
 
 /** Event names sent by the backend (backend/src/utils/sse.ts). */
 export const ChatStreamEvent = {
@@ -66,7 +66,7 @@ export async function streamMessage(body: SendBody, onEvent: (message: ChatStrea
     let response = await post(body, connection.signal);
     // A 401 is refused before anything is saved, so this one retry is safe.
     if (response.status === 401) {
-      await refreshAccessToken();
+      await refreshOrSignOut();
       response = await post(body, connection.signal);
     }
     if (!response.ok || !response.body) {

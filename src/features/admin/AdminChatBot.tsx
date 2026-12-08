@@ -1,113 +1,103 @@
 import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
+import { ArrowLeft } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { ChatBotListForm } from "../../components/layout/ChatBotList";
 import { ChatBotForm } from "../../components/layout/ChatBotForm";
+import { Button } from "../../components/ui/button";
 import type {
   ChatBot,
   CreateChatBotRequest,
   UpdateChatBotRequest,
-  User,
 } from "../../types/interfaces";
 import { listAllChatBots, editChatBot } from "../../services/api";
-import { Toaster } from "../../components/ui/sonner";
-import { useNavigate } from "react-router-dom";
 import * as Sentry from "../../lib/sentry";
-type ViewMode = "list" | "create" | "edit";
 
-export default function AdminChatBot({ user }: { user: User | null}) {
+// The admin screen is for the owner only (App checks `is_admin`), so its text is not translated.
+export default function AdminChatBot() {
   const navigate = useNavigate();
   const [chatBots, setChatBots] = useState<ChatBot[]>([]);
-  const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [editingChatBot, setEditingChatBot] = useState<ChatBot | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const loadChatBots = useCallback(async () => {
     try {
       setIsLoading(true);
+      setLoadFailed(false);
       const data = await listAllChatBots();
       setChatBots(data.records);
     } catch (error) {
-      toast.error("Failed to load chatbots");
+      setLoadFailed(true);
       Sentry.captureException(error);
-      console.error("Error loading chatbots:", error);
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (user === null || user === undefined || user?.email != "rutwik2808@gmail.com") {
-      navigate("/chat");
-    }
-    loadChatBots();
-  }, [loadChatBots, navigate, user]);
-
-
-  const handleEdit = (chatBot: ChatBot) => {
-    setEditingChatBot(chatBot);
-    setViewMode("edit");
-  };
+    void loadChatBots();
+  }, [loadChatBots]);
 
   const handleSubmit = async (
     data: CreateChatBotRequest | UpdateChatBotRequest
   ) => {
+    // Only editing is offered, so the data always carries an id.
+    if (!("_id" in data)) return;
     try {
       setIsSubmitting(true);
-
-      if ("_id" in data) {
-        // Update existing counselor
-        await editChatBot(data);
-        setChatBots((prev) =>
-          prev.map((c) => (c._id === data._id ? { ...data } : c))
-        );
-        toast.success("ChatBot updated successfully");
-      } else {
-        throw new Error("Invalid counselor data");
-        // Create new counselor
-        // const newCounselor = await createCounselor(data);
-        // setCounselors(prev => [...prev, newCounselor]);
-        // toast.success('Counselor created successfully');
-      }
-
-      setViewMode("list");
+      await editChatBot(data);
+      setChatBots((prev) =>
+        prev.map((c) => (c._id === data._id ? { ...data } : c))
+      );
+      toast.success("ChatBot updated successfully");
       setEditingChatBot(null);
     } catch (error) {
-      toast.error(
-        viewMode === "edit"
-          ? "Failed to update counselor"
-          : "Failed to create counselor"
-      );
-      console.error("Error submitting counselor:", error);
+      toast.error("Failed to update counselor");
+      Sentry.captureException(error);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleCancel = () => {
-    setViewMode("list");
-    setEditingChatBot(null);
+  const renderContent = () => {
+    if (editingChatBot) {
+      return (
+        <ChatBotForm
+          chatBot={editingChatBot}
+          onSubmit={handleSubmit}
+          onCancel={() => setEditingChatBot(null)}
+          isLoading={isSubmitting}
+        />
+      );
+    }
+    if (loadFailed) {
+      return (
+        <div className="text-center py-12">
+          <p className="text-muted-foreground mb-4">Failed to load chatbots.</p>
+          <Button onClick={() => void loadChatBots()}>Try again</Button>
+        </div>
+      );
+    }
+    return (
+      <ChatBotListForm
+        chatBots={chatBots}
+        onEdit={setEditingChatBot}
+        isLoading={isLoading}
+      />
+    );
   };
 
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto py-8 px-4">
-        {viewMode === "list" ? (
-          <ChatBotListForm
-            chatBots={chatBots}
-            onEdit={handleEdit}
-            isLoading={isLoading}
-          />
-        ) : (
-          <ChatBotForm
-            chatBot={editingChatBot}
-            onSubmit={handleSubmit}
-            onCancel={handleCancel}
-            isLoading={isSubmitting}
-          />
-        )}
+        <Button variant="ghost" className="mb-4" onClick={() => navigate("/chat")}>
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to chat
+        </Button>
+        {renderContent()}
       </div>
-      <Toaster />
     </div>
   );
 }

@@ -11,6 +11,8 @@ export interface User {
   avatar: Buffer | string; // Can be Buffer (from server) or string (URL)
   credits: number;
   language?: string; // ISO language code like 'en', 'hi', 'gu', 'mr'
+  /** May open the admin pages. The server checks this again on every admin request. */
+  is_admin?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -48,7 +50,8 @@ export interface ChatMessage {
 export interface ChatDetails {
   _id: string;
   name: string;
-  chatbot_id: ReligiousBot;
+  /** Null when the guide has since been removed. */
+  chatbot_id: ReligiousBot | null;
   uuid: string;
   updatedAt: string;
 }

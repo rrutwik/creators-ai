@@ -1,9 +1,10 @@
 export const avatarSrc = (avatar: unknown): string | undefined => {
-  const a: any = avatar;
+  // The API sends the image as bytes, either bare or as a serialised Node Buffer.
+  const a = avatar as number[] | { data?: unknown } | null | undefined;
   if (!a) return undefined;
   const bytes: number[] | undefined = Array.isArray(a)
-    ? (a as number[])
-    : Array.isArray(a?.data)
+    ? a
+    : Array.isArray(a.data)
       ? (a.data as number[])
       : undefined;
   if (!bytes || bytes.length === 0) return undefined;

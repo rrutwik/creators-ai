@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, memo } from 'react';
 import { Sidebar } from '../../../components/layout/Sidebar';
 import { ChatWindow } from './ChatWindow';
 import { ProfileModal } from '../../auth/components/ProfileModal';
-import { HistoryModal } from '../../settings/components/HistoryModal';
 import { SettingsModal } from '../../settings/components/SettingsModal';
 import { AddCreditsModal } from '../../settings/components/AddCreditsModal';
 import { getAvailableBots, getPastChats, getUserDetails, renameChat, deleteChat } from '../../../services/api';
@@ -25,20 +24,18 @@ const newDraftId = () => `draft-${++draftCount}`;
 
 interface ChatInterfaceProps {
   user: User | null;
-  language: string;
   theme: THEME_MODES;
   setTheme: (theme: THEME_MODES) => void;
   onLogout: () => void;
-  religiousBots?: ReligiousBot[];
+  onAccountDeleted: () => void;
   onUserUpdated?: (user: User) => void;
 }
 
-const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdated, theme, setTheme, language }: ChatInterfaceProps) {
+const ChatInterface = memo(function ChatInterface({ user, onLogout, onAccountDeleted, onUserUpdated, theme, setTheme }: ChatInterfaceProps) {
   const { t } = useTranslation();
   const [religiousBots, setReligiousBots] = useState<ReligiousBot[]>([]);
   const [selectedBot, setSelectedBot] = useState<ReligiousBot | null>(null);
   const [showProfile, setShowProfile] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -143,13 +140,15 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
       }
       // Move to the new chat only if the user is still looking at it.
       if (conversationId === draftId) setSelectedChat((prev) => prev ?? details);
-      void refreshCredits();
     },
     onTitle: (uuid, name) => {
       setChatHistory((prev) => prev.map((c) => (c.uuid === uuid ? { ...c, name } : c)));
       setSelectedChat((prev) => (prev?.uuid === uuid ? { ...prev, name } : prev));
     },
-    // A failed reply is refunded on the server, so re-read the balance.
+    onCredits: (credits) => {
+      if (user) onUserUpdated?.({ ...user, credits });
+    },
+    // A polled reply carries no balance (it may have been refunded), so read it.
     onSettled: () => void refreshCredits(),
     onReplyLost: () => toast.error(t('chat.replyFailed', { defaultValue: "We couldn't get a reply. Please try again." })),
   };
@@ -208,10 +207,22 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
   };
 
   const handleSelectChat = (chat: ChatDetails) => {
-    const bot = religiousBots.find((b) => b._id === chat.chatbot_id._id);
-    setSelectedBot(bot || null);
+    const bot = religiousBots.find((b) => b._id === chat.chatbot_id?._id);
+    // A chat whose guide was removed can still be read; the empty id stops new messages.
+    setSelectedBot(bot ?? { _id: '', name: t('chat.guideRemoved'), description: '', avatar: '🙏' });
     setSelectedChat(chat);
   };
+
+  // Escape closes the mobile sidebar, like any other overlay.
+  useEffect(() => {
+    if (!isMobile || !sidebarOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      // A menu or dialog opened from the sidebar handles its own Escape first.
+      if (event.key === 'Escape' && !event.defaultPrevented) setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isMobile, sidebarOpen]);
 
   const handleBotSelect = (bot: ReligiousBot) => {
     setSelectedBot(bot);
@@ -275,7 +286,8 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
     );
   }
 
-  if (religiousBots.length === 0 || loadingChatHistory) {
+  // No spinner for an empty guide list: it would spin forever.
+  if (loadingChatHistory) {
     return (
       <div className="flex h-dvh bg-background relative">
         <div className="flex-1 flex items-center justify-center">
@@ -319,10 +331,6 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
           }}
           onShowProfile={() => {
             setShowProfile(true);
-            handleCloseSidebar();
-          }}
-          onShowHistory={() => {
-            setShowHistory(true);
             handleCloseSidebar();
           }}
           onShowSettings={() => {
@@ -410,18 +418,8 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
       {showProfile && (
         <ProfileModal
           user={user}
-          language={language}
           onClose={() => setShowProfile(false)}
           onUserUpdated={onUserUpdated}
-        />
-      )}
-
-      {showHistory && (
-        <HistoryModal
-          onClose={() => setShowHistory(false)}
-          chatHistory={chatHistory}
-          religiousBots={religiousBots}
-          onSelectChat={handleSelectChat}
         />
       )}
 
@@ -430,6 +428,7 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
           theme={theme}
           setTheme={setTheme}
           onClose={() => setShowSettings(false)}
+          onAccountDeleted={onAccountDeleted}
         />
       )}
 

@@ -5,6 +5,14 @@ import { visualizer } from 'rollup-plugin-visualizer'
 import { VitePWA } from 'vite-plugin-pwa'
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 
+const YEAR_SECONDS = 60 * 60 * 24 * 365
+const MONTH_SECONDS = 60 * 60 * 24 * 30
+const MAX_CACHED_PAGES = 30
+const MAX_CACHED_FILES = 100
+
+// Source maps are made only to be uploaded to Sentry, so none are built without the token.
+const sentryToken = process.env.SENTRY_AUTH_TOKEN
+
 export default defineConfig({
   plugins: [
     react(),
@@ -18,25 +26,29 @@ export default defineConfig({
           filename: 'bundle-analysis.html',
         })]
       : []),
-    // Source map upload needs SENTRY_AUTH_TOKEN in the build environment; it is skipped without it.
-    ...(process.env.SENTRY_AUTH_TOKEN
+    ...(sentryToken
       ? [sentryVitePlugin({
           org: "test-company-1v",
           project: "creators-ai",
-          authToken: process.env.SENTRY_AUTH_TOKEN,
+          authToken: sentryToken,
           telemetry: false,
+          // Deleted once uploaded, so the source is never published.
+          sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map'] },
         })]
       : []),
     VitePWA({
-      registerType: 'autoUpdate', // auto-check for new SW
-      includeAssets: ['public/*'],
+      registerType: 'prompt',
       // The web manifest is the static public/manifest.json linked from index.html.
       manifest: false,
       workbox: {
-        // Crawler files must never be answered with the SPA shell.
-        // /guides/* are prerendered static pages; without this the app-shell fallback (registered before the
-        // runtime routes below) would answer them with the landing page's HTML on repeat visits.
-        navigateFallbackDenylist: [/^\/sitemap\.xml$/, /^\/robots\.txt$/, /^\/404\.html$/, /^\/guides\//],
+        // Pages are not precached and there is no app-shell fallback: every page is asked from the
+        // network, and the host decides which HTML a URL gets (public/_redirects).
+        globPatterns: ['**/*.{js,css}'],
+        // Only the admin ever needs this, and it is large.
+        globIgnores: ['**/AdminChatBot-*'],
+        navigateFallback: null,
+        cleanupOutdatedCaches: true,
+        sourcemap: false,
         runtimeCaching: [
           {
             // HTML → NetworkFirst, so visitors (and crawlers) get fresh pages and only fall back to cache offline
@@ -45,6 +57,7 @@ export default defineConfig({
             options: {
               cacheName: 'html-cache',
               networkTimeoutSeconds: 3,
+              expiration: { maxEntries: MAX_CACHED_PAGES },
             },
           },
           {
@@ -57,8 +70,8 @@ export default defineConfig({
             options: {
               cacheName: 'assets-cache',
               expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24 * 365, // 1 year
+                maxEntries: MAX_CACHED_FILES,
+                maxAgeSeconds: YEAR_SECONDS,
               },
             },
           },
@@ -71,8 +84,8 @@ export default defineConfig({
             options: {
               cacheName: 'static-cache',
               expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
+                maxEntries: MAX_CACHED_FILES,
+                maxAgeSeconds: MONTH_SECONDS,
               },
             },
           },
@@ -81,18 +94,6 @@ export default defineConfig({
     }),
   ],
   build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          react: ['react', 'react-dom'],
-          vendor: ['react-router-dom', 'react-i18next'],
-          ui: ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu'],
-        },
-      },
-    },
-    chunkSizeWarningLimit: 200,
-    minify: 'esbuild',
-    target: 'esnext',
-    sourcemap: true,
+    sourcemap: sentryToken ? 'hidden' : false,
   },
 })
