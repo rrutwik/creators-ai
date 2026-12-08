@@ -108,20 +108,8 @@ export default function App() {
 
   const handleLogin = useCallback((userData: User) => {
     try {
-      Sentry.captureEvent({
-        message: 'Login successful',
-        extra: {
-          user,
-        },
-      });
       if (!userData) return;
       setUser(userData);
-      Sentry.captureEvent({
-        message: 'User set',
-        extra: {
-          user,
-        },
-      });
       if (userData?.language) {
         const lng = userData.language;
         if (i18n.language !== lng) {
@@ -147,14 +135,10 @@ export default function App() {
     });
     trackLogin("google");
   } catch (error) {
-    Sentry.captureException(error, {
-      extra: {
-        user,
-      },
-    });
+    Sentry.captureException(error);
     console.error("Login error:", error);
   }
-  }, [user]);
+  }, []);
 
   const handleLogout = useCallback(async () => {
     try {

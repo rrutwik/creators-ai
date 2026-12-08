@@ -29,16 +29,12 @@ export default function AdminChatBot({ user }: { user: User | null}) {
       setChatBots(data.records);
     } catch (error) {
       toast.error("Failed to load chatbots");
-      Sentry.captureException(error, {
-        extra: {
-          user,
-        },
-      });
+      Sentry.captureException(error);
       console.error("Error loading chatbots:", error);
     } finally {
       setIsLoading(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     if (user === null || user === undefined || user?.email != "rutwik2808@gmail.com") {
@@ -47,11 +43,6 @@ export default function AdminChatBot({ user }: { user: User | null}) {
     loadChatBots();
   }, [loadChatBots, navigate, user]);
 
-
-  const handleCreate = () => {
-    // setEditingCounselor(null);
-    // setViewMode('create');
-  };
 
   const handleEdit = (chatBot: ChatBot) => {
     setEditingChatBot(chatBot);
@@ -93,17 +84,6 @@ export default function AdminChatBot({ user }: { user: User | null}) {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    try {
-      // await deleteCounselor(id);
-      // setCounselors(prev => prev.filter(c => c._id !== id));
-      toast.success("Counselor deleted successfully");
-    } catch (error) {
-      toast.error("Failed to delete counselor");
-      console.error("Error deleting counselor:", error);
-    }
-  };
-
   const handleCancel = () => {
     setViewMode("list");
     setEditingChatBot(null);
@@ -116,8 +96,6 @@ export default function AdminChatBot({ user }: { user: User | null}) {
           <ChatBotListForm
             chatBots={chatBots}
             onEdit={handleEdit}
-            onDelete={handleDelete}
-            onCreate={handleCreate}
             isLoading={isLoading}
           />
         ) : (

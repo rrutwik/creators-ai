@@ -1,16 +1,18 @@
+import { memo, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage } from "../../../types/interfaces";
-import { MessageRole } from "../../../types/interfaces";
+import { MessageRole, MessageType } from "../../../types/interfaces";
 import { Avatar, AvatarFallback } from "../../../components/ui/avatar";
 import { Button } from "../../../components/ui/button";
+import { useSmoothText } from "../useSmoothText";
 
 interface MessageListProps {
     messages: ChatMessage[];
     selectedBot: { avatar: string };
-    isTyping: boolean;
-    streamingText: string;
+    /** The reply being written right now, if any. */
+    liveMessageId?: string;
     /** Called by the Retry button on the newest failed reply. */
     onRetry?: () => void;
 }
@@ -40,85 +42,98 @@ function formatTime(value: string) {
     return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-export function MessageList({
-    messages,
-    selectedBot,
-    isTyping,
-    streamingText,
-    onRetry,
-}: MessageListProps) {
+interface MessageBubbleProps {
+    message: ChatMessage;
+    avatar: string;
+    showTime: boolean;
+    live: boolean;
+    onRetry?: () => void;
+}
+
+// Memoised so that a streaming reply does not re-render every earlier message on each frame.
+const MessageBubble = memo(function MessageBubble({ message, avatar, showTime, live, onRetry }: MessageBubbleProps) {
     const { t } = useTranslation();
-    const lastErrorIndex = messages.reduce((found, m, i) => (m.type === "error" ? i : found), -1);
+    const isUser = message.role == MessageRole.USER;
+    const isError = message.type === MessageType.ERROR;
+    const text = useSmoothText(message.text);
+    const [arrivedLive] = useState(live);
+
+    return (
+        <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+            <div className={`flex space-x-3 max-w-[85%] sm:max-w-[80%] ${isUser ? "flex-row-reverse space-x-reverse" : ""}`}>
+                {!isUser && (
+                    <Avatar className="w-8 h-8 flex-shrink-0" aria-hidden="true">
+                        <AvatarFallback className="text-lg">{avatar}</AvatarFallback>
+                    </Avatar>
+                )}
+                <div
+                    className={`px-4 py-3 rounded-2xl min-w-0 ${
+                        isUser
+                            ? "bg-primary text-primary-foreground"
+                            : isError
+                              ? "bg-destructive/10 text-foreground border border-destructive/30"
+                              : "bg-muted text-foreground"
+                    }`}
+                >
+                    {isUser ? (
+                        <p className="whitespace-pre-wrap break-words">{message.text}</p>
+                    ) : (
+                        // A reply that streamed in is hidden from screen readers while it grows...
+                        <div className="break-words" aria-hidden={arrivedLive || undefined}>
+                            <ReactMarkdown components={markdownComponents}>{text}</ReactMarkdown>
+                        </div>
+                    )}
+                    {/* ...and announced once, complete, when it is done. */}
+                    {arrivedLive && !live && <span className="sr-only">{message.text}</span>}
+                    {isError && onRetry && (
+                        <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
+                            <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                            {t("chat.retry", { defaultValue: "Try again" })}
+                        </Button>
+                    )}
+                    {showTime && (
+                        <p className={`text-xs mt-2 ${isUser ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
+                            {formatTime(message.updatedAt)}
+                        </p>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+});
+
+export function MessageList({ messages, selectedBot, liveMessageId, onRetry }: MessageListProps) {
+    const { t } = useTranslation();
+    // A reply with no text yet is shown as the typing dots in ChatWindow, not as an empty bubble.
+    const visible = messages.filter((m) => m.text !== "");
+    // Retry resends the latest question, so it is only offered while the failure is the latest message.
+    const newest = visible[visible.length - 1];
+    const retryable = newest?.type === MessageType.ERROR ? newest : undefined;
 
     return (
         // role="log" + aria-live: screen readers announce new replies without re-reading the whole chat
         <div className="space-y-4" role="log" aria-live="polite" aria-relevant="additions text" aria-label={t("chat.messagesLabel", { defaultValue: "Conversation" })}>
-            {messages.map((message, index) => {
-                const isUser = message.role == MessageRole.USER;
-                const isError = message.type === "error";
-                const next = messages[index + 1];
+            {visible.map((message, index) => {
+                const next = visible[index + 1];
                 // Show the time only at the end of a run of messages from one sender, or after a pause,
                 // instead of repeating it on every bubble.
                 const showTime =
-                    !next ||
-                    next.role !== message.role ||
-                    new Date(next.updatedAt).getTime() - new Date(message.updatedAt).getTime() > FIVE_MINUTES;
+                    message._id !== liveMessageId &&
+                    (!next ||
+                        next.role !== message.role ||
+                        new Date(next.updatedAt).getTime() - new Date(message.updatedAt).getTime() > FIVE_MINUTES);
 
                 return (
-                    <div key={message._id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-                        <div className={`flex space-x-3 max-w-[85%] sm:max-w-[80%] ${isUser ? "flex-row-reverse space-x-reverse" : ""}`}>
-                            {!isUser && (
-                                <Avatar className="w-8 h-8 flex-shrink-0" aria-hidden="true">
-                                    <AvatarFallback className="text-lg">{selectedBot.avatar}</AvatarFallback>
-                                </Avatar>
-                            )}
-                            <div
-                                className={`px-4 py-3 rounded-2xl min-w-0 ${
-                                    isUser
-                                        ? "bg-primary text-primary-foreground"
-                                        : isError
-                                          ? "bg-destructive/10 text-foreground border border-destructive/30"
-                                          : "bg-muted text-foreground"
-                                }`}
-                            >
-                                {isUser ? (
-                                    <p className="whitespace-pre-wrap break-words">{message.text}</p>
-                                ) : (
-                                    <div className="break-words">
-                                        <ReactMarkdown components={markdownComponents}>{message.text}</ReactMarkdown>
-                                    </div>
-                                )}
-                                {isError && index === lastErrorIndex && onRetry && (
-                                    <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
-                                        <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                                        {t("chat.retry", { defaultValue: "Try again" })}
-                                    </Button>
-                                )}
-                                {showTime && (
-                                    <p className={`text-xs mt-2 ${isUser ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
-                                        {formatTime(message.updatedAt)}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    </div>
+                    <MessageBubble
+                        key={message._id}
+                        message={message}
+                        avatar={selectedBot.avatar}
+                        showTime={showTime}
+                        live={message._id === liveMessageId}
+                        onRetry={message === retryable ? onRetry : undefined}
+                    />
                 );
             })}
-            {isTyping && streamingText !== "" && (
-                // Hidden from screen readers while it types out; the finished message is announced once it joins the list.
-                <div className="flex justify-start" aria-hidden="true">
-                    <div className="flex space-x-3 max-w-[85%] sm:max-w-[80%]">
-                        <Avatar className="w-8 h-8 flex-shrink-0" aria-hidden="true">
-                            <AvatarFallback className="text-lg">{selectedBot.avatar}</AvatarFallback>
-                        </Avatar>
-                        <div className="px-4 py-3 rounded-2xl bg-muted text-foreground min-w-0">
-                            <div className="break-words">
-                                <ReactMarkdown components={markdownComponents}>{streamingText}</ReactMarkdown>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 }

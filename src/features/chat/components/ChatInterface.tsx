@@ -5,7 +5,8 @@ import { ProfileModal } from '../../auth/components/ProfileModal';
 import { HistoryModal } from '../../settings/components/HistoryModal';
 import { SettingsModal } from '../../settings/components/SettingsModal';
 import { AddCreditsModal } from '../../settings/components/AddCreditsModal';
-import { getAvailableBots, getPastChats, getChatSession, getUserDetails, renameChat, deleteChat } from '../../../services/api';
+import { getAvailableBots, getPastChats, getUserDetails, renameChat, deleteChat } from '../../../services/api';
+import { ChatStore, type ChatStoreEvents } from '../chatStore';
 import type { ChatDetails, ReligiousBot, User } from '../../../types/interfaces';
 import { useTranslation } from 'react-i18next';
 import type { THEME_MODES } from '../../../utils/consts';
@@ -16,6 +17,11 @@ import { Menu } from 'lucide-react';
 
 // History is loaded one page at a time (it used to ask for 10,000 chats on every open).
 const HISTORY_PAGE_SIZE = 30;
+
+// Temporary id of a new chat, until the server gives it a uuid. A counter, because crypto.randomUUID
+// does not exist on pages served over plain HTTP (testing from a phone on the local network).
+let draftCount = 0;
+const newDraftId = () => `draft-${++draftCount}`;
 
 interface ChatInterfaceProps {
   user: User | null;
@@ -79,7 +85,7 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
         setLoadingChatHistory(false);
       } catch (error) {
         if (cancelled) return;
-        Sentry.captureException(error, { extra: { user } });
+        Sentry.captureException(error);
         console.error('Failed to load guides or chat history:', error);
         setLoadError(true);
       }
@@ -97,7 +103,7 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
       setChatHistory((prev) => [...prev, ...page.data.filter((c) => !prev.some((p) => p.uuid === c.uuid))]);
       setHistoryTotal(page.total);
     } catch (error) {
-      Sentry.captureException(error, { extra: { user } });
+      Sentry.captureException(error);
       toast.error(t('chat.historyLoadFailed', { defaultValue: "Couldn't load more chats. Please try again." }));
     } finally {
       setLoadingMoreHistory(false);
@@ -114,8 +120,57 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
     }
   };
 
-  const handleNewChat = () => {
+  const [draftId, setDraftId] = useState(newDraftId);
+
+  // Leaves the selected chat for an empty new one.
+  const startDraft = () => {
     setSelectedChat(null);
+    setDraftId(newDraftId());
+  };
+
+  // The store calls these long after the render that sent the message, so it reads them through a ref.
+  const storeEvents = useRef<ChatStoreEvents>(null!);
+  storeEvents.current = {
+    onAccepted: (conversationId, chat, botId) => {
+      const bot = religiousBots.find((b) => b._id === botId);
+      if (!bot) return;
+      const details: ChatDetails = { _id: chat._id, uuid: chat.uuid, name: chat.name, chatbot_id: bot, updatedAt: new Date().toISOString() };
+      if (chatHistory.some((c) => c.uuid === chat.uuid)) {
+        setChatHistory((prev) => prev.map((c) => (c.uuid === chat.uuid ? { ...c, updatedAt: details.updatedAt } : c)));
+      } else {
+        setChatHistory((prev) => [details, ...prev]);
+        setHistoryTotal((total) => total + 1);
+      }
+      // Move to the new chat only if the user is still looking at it.
+      if (conversationId === draftId) setSelectedChat((prev) => prev ?? details);
+      void refreshCredits();
+    },
+    onTitle: (uuid, name) => {
+      setChatHistory((prev) => prev.map((c) => (c.uuid === uuid ? { ...c, name } : c)));
+      setSelectedChat((prev) => (prev?.uuid === uuid ? { ...prev, name } : prev));
+    },
+    // A failed reply is refunded on the server, so re-read the balance.
+    onSettled: () => void refreshCredits(),
+    onReplyLost: () => toast.error(t('chat.replyFailed', { defaultValue: "We couldn't get a reply. Please try again." })),
+  };
+
+  const [chatStore] = useState(() => new ChatStore(() => storeEvents.current));
+  useEffect(() => () => chatStore.dispose(), [chatStore]);
+
+  const handleSendFailed = async () => {
+    void refreshCredits();
+    try {
+      const page = await getPastChats(0, HISTORY_PAGE_SIZE);
+      // Merged, not replaced: older pages loaded with "load more" stay in the list.
+      setChatHistory((prev) => [...page.data, ...prev.filter((c) => !page.data.some((p) => p.uuid === c.uuid))]);
+      setHistoryTotal(page.total);
+    } catch (error) {
+      console.error('Failed to refresh chat history:', error);
+    }
+  };
+
+  const handleNewChat = () => {
+    startDraft();
     setSidebarOpen(false);
   };
 
@@ -127,7 +182,7 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
       setChatHistory((prev) => prev.map((c) => (c.uuid === chat.uuid ? { ...c, name: trimmed } : c)));
       setSelectedChat((prev) => (prev?.uuid === chat.uuid ? { ...prev, name: trimmed } : prev));
     } catch (error) {
-      Sentry.captureException(error, { extra: { user } });
+      Sentry.captureException(error);
       toast.error(t('chat.renameFailed', { defaultValue: "Couldn't rename the chat. Please try again." }));
     }
   };
@@ -137,9 +192,9 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
       await deleteChat(chat.uuid);
       setChatHistory((prev) => prev.filter((c) => c.uuid !== chat.uuid));
       setHistoryTotal((total) => Math.max(0, total - 1));
-      if (selectedChat?.uuid === chat.uuid) setSelectedChat(null);
+      if (selectedChat?.uuid === chat.uuid) startDraft();
     } catch (error) {
-      Sentry.captureException(error, { extra: { user } });
+      Sentry.captureException(error);
       toast.error(t('chat.deleteFailed', { defaultValue: "Couldn't delete the chat. Please try again." }));
     }
   };
@@ -152,9 +207,15 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
     setSidebarOpen(false);
   };
 
+  const handleSelectChat = (chat: ChatDetails) => {
+    const bot = religiousBots.find((b) => b._id === chat.chatbot_id._id);
+    setSelectedBot(bot || null);
+    setSelectedChat(chat);
+  };
+
   const handleBotSelect = (bot: ReligiousBot) => {
     setSelectedBot(bot);
-    setSelectedChat(null);
+    startDraft();
     setSidebarOpen(false);
   };
 
@@ -194,42 +255,6 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
       }
     };
   }, [isMobile, sidebarOpen]);
-
-  const handleMessageSent = async (sessionUuid: string) => {
-    try {
-      // Fetch the updated chat session
-      const response = await getChatSession(sessionUuid);
-      const updatedChat = response.data;
-
-      const chatDetails: ChatDetails = {
-        _id: updatedChat.uuid,
-        name: updatedChat.name,
-        chatbot_id: updatedChat.chatbot_id,
-        uuid: updatedChat.uuid,
-        updatedAt: new Date().toISOString()
-      };
-
-      if (!selectedChat) {
-        setSelectedChat(chatDetails);
-        setChatHistory(prev => [chatDetails, ...prev]);
-      } else {
-        setChatHistory(prev =>
-          prev.map(chat =>
-            chat.uuid === sessionUuid
-              ? { ...chat, updatedAt: new Date().toISOString() }
-              : chat
-          )
-        );
-      }
-    } catch (error) {
-      Sentry.captureException(error, {
-        extra: {
-          user,
-        },
-      });
-      console.error('Error updating chat session:', error);
-    }
-  };
 
   if (loadError) {
     return (
@@ -289,7 +314,7 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
           chatHistory={chatHistory}
           onSelectBot={(bot) => {
             setSelectedBot(bot);
-            setSelectedChat(null);
+            startDraft();
             handleCloseSidebar();
           }}
           onShowProfile={() => {
@@ -305,9 +330,7 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
             handleCloseSidebar();
           }}
           onSelectChat={(chat) => {
-            const bot = religiousBots.find((bot) => bot._id === chat.chatbot_id._id);
-            setSelectedBot(bot || null);
-            setSelectedChat(chat);
+            handleSelectChat(chat);
             handleCloseSidebar();
           }}
           onShowAddCredits={() => {
@@ -332,14 +355,15 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
         {selectedBot ? (
           <ChatWindow
             credits={user?.credits}
-            onCreditsChanged={refreshCredits}
             selectedBot={selectedBot}
             selectedChat={selectedChat}
+            store={chatStore}
+            draftId={draftId}
             onToggleSidebar={handleToggleSidebar}
             onLogout={onLogout}
             isMobile={isMobile}
             sidebarOpen={sidebarOpen}
-            onMessageSent={handleMessageSent}
+            onSendFailed={handleSendFailed}
             onRequireAddCredits={() => user && setShowAddCredits(true)}
           />
         ) : (
@@ -396,6 +420,7 @@ const ChatInterface = memo(function ChatInterface({ user, onLogout, onUserUpdate
           onClose={() => setShowHistory(false)}
           chatHistory={chatHistory}
           religiousBots={religiousBots}
+          onSelectChat={handleSelectChat}
         />
       )}
 

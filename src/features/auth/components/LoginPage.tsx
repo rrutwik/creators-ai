@@ -27,24 +27,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       Cookies.set('session_token', data.sessionToken, { expires: 1 });
       Cookies.set('refresh_token', data.refreshToken, { expires: 1 });
       const user = await getUserDetails(true);
-      console.log('Login successful:', user);
-      Sentry.captureEvent({
-        message: 'Login successful',
-        extra: {
-          user,
-        },
-      });
       onLogin(user);
     } catch (error) {
-      console.error('Login failed:', error);
+      // Not the error object: an axios error carries the request body, which holds the Google credential.
+      const reason = error instanceof Error ? error.message : String(error);
+      console.error('Login failed:', reason);
       setLoginError(loginFailedMessage);
       toast.error(loginFailedMessage);
-      Sentry.captureException(error, {
-        extra: {
-          response,
-          error,
-        },
-      });
+      Sentry.captureException(new Error(`Login failed: ${reason}`));
     }
   };
 

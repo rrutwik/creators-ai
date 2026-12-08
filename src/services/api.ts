@@ -2,7 +2,8 @@ import axios, { type AxiosInstance, type AxiosResponse } from 'axios';
 import Cookies from 'js-cookie';
 import { type AuthResponse, type ChatBot, type ChatDetails, type ChatSession, type ReligiousBot, type UpdateChatBotRequest, type User } from '../types/interfaces';
 
-const BASE_URL = 'https://backend-api.techkarmic.com';
+// VITE_API_BASE_URL points local development at a local backend.
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://backend-api.techkarmic.com';
 
 export const getAccessToken = () => Cookies.get('session_token');
 export const getRefreshToken = () => Cookies.get('refresh_token');
@@ -24,7 +25,15 @@ const getAuthenticatedAxiosInstance = (): AxiosInstance => {
     });
 };
 
-async function refreshAccessToken() {
+let refreshing: Promise<void> | null = null;
+
+// A refresh token works once, so requests that fail together share one refresh.
+export function refreshAccessToken() {
+    refreshing ??= requestNewTokens().finally(() => { refreshing = null; });
+    return refreshing;
+}
+
+async function requestNewTokens() {
     const refreshToken = getRefreshToken();
     if (!refreshToken) throw new Error('No refresh token available');
     try {
@@ -116,12 +125,6 @@ export const renameChat = (chatUUID: string, name: string) => {
 export const deleteChat = (chatUUID: string) => {
     return handleRequest<{ message: string }>(() =>
         getAuthenticatedAxiosInstance().delete(`/chat/${chatUUID}`)
-    );
-};
-
-export const sendMessage =(message: string, chatUUID?: string, chatbot_id?: string) => {
-    return handleRequest<{ message: string, data: ChatSession }>(() =>
-        getAuthenticatedAxiosInstance().post(`/chat/message`, { chat_id: chatUUID, message, chatbot_id })
     );
 };
 

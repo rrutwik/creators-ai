@@ -1,254 +1,108 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useSyncExternalStore } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { ScrollArea } from '../../../components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '../../../components/ui/avatar';
 import { Send, Menu, MoreVertical, ArrowLeft, LogOut, Coins } from 'lucide-react';
-import { MessageRole, type ChatDetails, type ChatMessage, type ChatSession, type ReligiousBot } from '../../../types/interfaces';
+import { MessageRole, type ChatDetails, type ReligiousBot } from '../../../types/interfaces';
 import { MessageList } from "./MessageList";
-import { getChatSession, sendMessage } from '../../../services/api';
-import axios from 'axios';
+import { ReplyPhase, type ChatStore } from '../chatStore';
+import { InsufficientCreditsError } from '../../../services/chatStream';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../../../components/ui/dropdown-menu';
 import * as Sentry from "../../../lib/sentry";
 import { toast } from 'sonner';
 
-const POLL_INTERVAL_MS = 1500;
-const MAX_WAIT_MS = 90_000;
-const MAX_POLL_FAILURES = 3;
-
 interface ChatWindowProps {
   selectedBot: ReligiousBot;
   selectedChat: ChatDetails | null;
+  store: ChatStore;
+  /** Which unsent new chat is shown while no saved chat is selected. */
+  draftId: string;
   onToggleSidebar: () => void;
   onLogout: () => void;
-  onMessageSent: (sessionUuid: string) => void;
+  /** A message may or may not have reached the server; refresh what depends on it. */
+  onSendFailed: () => void;
   sidebarOpen: boolean;
   isMobile: boolean;
   onRequireAddCredits: () => void;
   /** Remaining credits, shown next to the input. Undefined hides the indicator. */
   credits?: number;
-  /** Ask the parent to re-read the user's credits (after a message is sent or a reply fails and is refunded). */
-  onCreditsChanged?: () => void;
 }
 
-// A reply shows up in about this many typing steps, however long it is, so long answers don't take half a minute.
-const TYPING_STEPS = 40;
 const LOW_CREDITS = 2;
+// Same limit as the backend.
+const MAX_MESSAGE_LENGTH = 4000;
+// New text is followed only while the user is within this many pixels of the end.
+const FOLLOW_DISTANCE_PX = 120;
 
-export function ChatWindow({ selectedBot, selectedChat, onToggleSidebar, onLogout, isMobile, sidebarOpen, onMessageSent, onRequireAddCredits, credits, onCreditsChanged }: ChatWindowProps) {
+export function ChatWindow({ selectedBot, selectedChat, store, draftId, onToggleSidebar, onLogout, isMobile, sidebarOpen, onSendFailed, onRequireAddCredits, credits }: ChatWindowProps) {
   const { t } = useTranslation();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [streamingText, setStreamingText] = useState('');
-  const [streamingTextIndex, setStreamingTextIndex] = useState(0);
-  const lastAssistantMessage = useRef<ChatMessage>(null);
-  const [inputValue, setInputValue] = useState('');
-  const [isSending, setIsSending] = useState(false);
-  const [isTyping, setIsTyping] = useState(false);
+  // What is typed in each chat's box, so text meant for one chat is never sitting in another's.
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const pollingInterval = useRef<NodeJS.Timeout>(null);
-  const typingInterval = useRef<NodeJS.Timeout>(null);
+  const following = useRef(true);
 
+  const chatUuid = selectedChat?.uuid;
+  const conversationId = chatUuid ? store.idFor(chatUuid) : draftId;
+  const { messages, phase, loading, uuid } = useSyncExternalStore(store.subscribe, () => store.get(conversationId));
+
+  const isSending = phase === ReplyPhase.SENDING;
+  const isReplying = phase === ReplyPhase.STREAMING || phase === ReplyPhase.POLLING;
+  const busy = isSending || isReplying;
+  // Sending before the saved messages arrive would show the chat without its history.
+  const canSend = !busy && !loading;
+  const inputValue = typed[conversationId] ?? '';
+  const lastMessage = messages[messages.length - 1];
+  const liveReply = isReplying && lastMessage?.role === MessageRole.ASSISTANT ? lastMessage : undefined;
+  const showDots = isSending || (isReplying && !liveReply?.text);
+
+  // Keyed on the uuid, not the chat object: renaming a chat must not reload it.
   useEffect(() => {
-    if (!selectedChat) {
-      setIsTyping(false);
-      setMessages([]);
-      return;
-    }
-    const fetchChat = async () => {
-      try {
-        const response = await getChatSession(selectedChat.uuid);
-        lastAssistantMessage.current = null;
-        const messages = response.data.messages;
-        if (response.data.can_message == false) {
-          setIsTyping(true);
-          const lastMessage = messages[messages.length - 1];
-          if (lastMessage.role == MessageRole.ASSISTANT) {
-            setMessages(messages.slice(0, messages.length - 1));
-            setStreamingTextIndex(0);
-            lastAssistantMessage.current = lastMessage;
-          } else {
-            setMessages(messages);
-          }
-          startPolling(selectedChat.uuid);
-        } else {
-          setIsTyping(false);
-          setMessages(messages);
-        }
-      } catch (error) {
-        Sentry.captureException(error, {
-          extra: {
-            selectedChat,
-            selectedBot,
-          },
-        });
-        console.error('Error fetching chat:', error);
-      }
-    };
-    fetchChat();
-    return () => {
-      if (pollingInterval.current) {
-        clearInterval(pollingInterval.current);
-        pollingInterval.current = null;
-      }
-      if (typingInterval.current) {
-        clearInterval(typingInterval.current);
-        typingInterval.current = null;
-      }
-      setIsTyping(false);
-      setMessages([]);
-      setStreamingText('');
-      setStreamingTextIndex(0);
-      lastAssistantMessage.current = null;
-    };
-  }, [selectedChat]);
-  
-  const scrollToBottom = useCallback(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'end',
-      });
-    }
+    if (chatUuid) void store.open(chatUuid);
+  }, [store, chatUuid]);
+
+  // Every chat opens at its newest message.
+  useEffect(() => {
+    following.current = true;
+    messagesEndRef.current?.scrollIntoView({ block: 'end' });
+  }, [conversationId]);
+
+  // Follows the reply as it grows, unless the user has scrolled up to read something.
+  useEffect(() => {
+    if (!contentRef.current) return;
+    const observer = new ResizeObserver(() => {
+      if (following.current) messagesEndRef.current?.scrollIntoView({ block: 'end' });
+    });
+    observer.observe(contentRef.current);
+    return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, isTyping, streamingText]);
-
-  useEffect(() => {
-    if (selectedChat) return;
-    setMessages([]);
-  }, [selectedBot]);
-
-  const fetchNewMessages = useCallback(async (chatId: string): Promise<ChatSession | null> => {
-    try {
-      const response = await getChatSession(chatId);
-      const data = response.data;
-      const chatSession = data;
-      return chatSession;
-    } catch (error) {
-      Sentry.captureException(error, {
-        extra: {
-          chatId,
-          selectedBot,
-          selectedChat,
-        },
-      });
-      console.error('Error fetching new messages:', error);
-      return null;
-    }
-  }, [selectedBot, selectedChat]);
-
-  const startPolling = useCallback(
-    async (chatUuid: string) => {
-      console.log('Starting polling for chat', chatUuid);
-      if (pollingInterval.current) {
-        console.log('Polling interval already exists');
-        return;
-      }
-      const startedAt = Date.now();
-      let failures = 0;
-      const stopPolling = () => {
-        if (pollingInterval.current) {
-          clearInterval(pollingInterval.current);
-          pollingInterval.current = null;
-        }
-      };
-      // Never leave the user locked out: unlock the input and tell them what happened.
-      const giveUp = (reason: string) => {
-        console.error(reason);
-        stopPolling();
-        lastAssistantMessage.current = null;
-        setIsTyping(false);
-        setStreamingText('');
-        setStreamingTextIndex(0);
-        toast.error(t('chat.replyFailed', { defaultValue: "We couldn't get a reply. Please try again." }));
-      };
-      pollingInterval.current = setInterval(async () => {
-        if (Date.now() - startedAt > MAX_WAIT_MS) {
-          giveUp('Timed out waiting for the reply');
-          return;
-        }
-        const chatSession = await fetchNewMessages(chatUuid);
-
-        if (!chatSession) {
-          failures += 1;
-          if (failures >= MAX_POLL_FAILURES) giveUp('Error fetching new messages');
-          return;
-        }
-        failures = 0;
-        const lastMessage = chatSession.messages[chatSession.messages.length - 1];
-        // Only the assistant's message is typed out; the user's own message is already on screen.
-        if (lastMessage && lastMessage.role == MessageRole.ASSISTANT) {
-          lastAssistantMessage.current = lastMessage;
-        }
-        if (chatSession.can_message == true) {
-          stopPolling();
-          if (!lastAssistantMessage.current) {
-            // Nothing left to type out, show the stored conversation and unlock the input.
-            setMessages(chatSession.messages);
-            setIsTyping(false);
-          }
-        }
-      }, POLL_INTERVAL_MS);
-      return () => {
-        if (pollingInterval.current) {
-          console.log('clearing pollingInterval.current');
-          clearInterval(pollingInterval.current);
-          pollingInterval.current = null;
-        }
-      };
-    },
-    [fetchNewMessages, t]
-  );
+  const handleScroll = (e: React.UIEvent) => {
+    const el = e.target as HTMLElement;
+    following.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_DISTANCE_PX;
+  };
 
   const sendText = async (text: string, clearInput: boolean) => {
-    if (text.trim() === '') return;
-    let updatedSession: ChatSession;
-    setIsSending(true);
+    if (text.trim() === '' || !canSend) return;
+    following.current = true;
     try {
-      try {
-        const response = await sendMessage(text, selectedChat?.uuid, selectedBot?._id);
-        updatedSession = response.data;
-      } catch (error) {
-        if (axios.isAxiosError(error) && (error as any).response?.status === 400 && (error as any).response?.data?.status === '1000') {
-          onRequireAddCredits();
-          return;
-        }
-        Sentry.captureException(error, {
-          extra: {
-            text,
-            selectedChat,
-            selectedBot,
-          },
-        });
-        throw error;
-      } finally {
-        setIsSending(false);
+      await store.send(conversationId, selectedBot._id, text);
+      // Only clear what was sent, in the box it was sent from.
+      if (clearInput) setTyped((all) => (all[conversationId] === text ? { ...all, [conversationId]: '' } : all));
+    } catch (error) {
+      if (error instanceof InsufficientCreditsError) {
+        onRequireAddCredits();
+        return;
       }
-
-      const userMessage = updatedSession.messages.pop();
-      if (userMessage) {
-        setMessages(prev => [...prev, userMessage]);
-      }
-      setIsTyping(true);
-      if (clearInput) setInputValue('');
-      onMessageSent(updatedSession.uuid);
-      onCreditsChanged?.();
-      startPolling(updatedSession.uuid);
-    } catch (error: any) {
-      Sentry.captureException(error, {
-        extra: {
-          text,
-          selectedChat,
-          selectedBot,
-        },
-      });
+      Sentry.captureException(error, { extra: { chat: uuid, bot: selectedBot._id } });
       console.error('Error sending message:', error);
-      // The typed text stays in the input, so the user can just press send again.
+      // The typed text stays in the input. It is never resent automatically: that could charge twice.
       toast.error(t('chat.sendFailed', { defaultValue: "Your message couldn't be sent. Please try again." }));
+      onSendFailed();
+      if (uuid) void store.open(uuid);
     }
   };
 
@@ -271,54 +125,8 @@ export function ChatWindow({ selectedBot, selectedChat, onToggleSidebar, onLogou
   // Disabling the input while a reply loads drops its focus; give it back when the reply is done.
   // Skipped on mobile so the on-screen keyboard doesn't pop up by itself.
   useEffect(() => {
-    if (!isTyping && !isSending && !isMobile) inputRef.current?.focus();
-  }, [isTyping, isSending, isMobile]);
-
-  useEffect(() => {
-    if (!lastAssistantMessage.current) return;
-    setStreamingText(lastAssistantMessage.current.text.slice(0, streamingTextIndex));
-  }, [streamingTextIndex]);
-
-  useEffect(() => {
-    if (!typingInterval.current && isTyping) {
-      typingInterval.current = setInterval(() => {
-        const lastMessage = lastAssistantMessage.current;
-        if (lastMessage && lastMessage.text.length > streamingTextIndex) {
-          setStreamingTextIndex((prev) => {
-            // Several characters per tick for long replies: the whole answer appears in about TYPING_STEPS ticks.
-            const newIndex = prev + Math.max(1, Math.ceil(lastMessage.text.length / TYPING_STEPS));
-            if (newIndex >= lastMessage.text.length) {
-              if (pollingInterval.current == null) {
-                setIsTyping(false);
-                // A failed reply was refunded on the server, so re-read the balance.
-                onCreditsChanged?.();
-                setMessages((prev) => {
-                  const newMessages = [...prev, lastMessage];
-                  return newMessages;
-                });
-                lastAssistantMessage.current = null;
-                setStreamingText('');
-                setStreamingTextIndex(0);
-                if (typingInterval.current) {
-                  clearInterval(typingInterval.current);
-                  typingInterval.current = null;
-                }
-              }
-              return prev;
-            }
-            return newIndex;
-          });
-        }
-      }, 30); // Reduced interval for smoother typing
-    }
-
-    return () => {
-      if (typingInterval.current) {
-        clearInterval(typingInterval.current);
-        typingInterval.current = null;
-      }
-    };
-  }, [isTyping, streamingTextIndex]);
+    if (!busy && !isMobile) inputRef.current?.focus();
+  }, [busy, isMobile]);
 
   return (
     <div className="flex flex-col h-[100dvh] max-h-[100dvh] overflow-hidden">
@@ -364,9 +172,9 @@ export function ChatWindow({ selectedBot, selectedChat, onToggleSidebar, onLogou
       </div>
 
       {/* Messages */}
-      <ScrollArea className="flex-1 overflow-y-auto w-full">
-        <div className="p-4 space-y-4 pb-4">
-          {messages.length === 0 && !isTyping && (
+      <ScrollArea className="flex-1 overflow-y-auto w-full" onScrollCapture={handleScroll}>
+        <div ref={contentRef} className="p-4 space-y-4 pb-4">
+          {messages.length === 0 && !busy && !loading && (
             <div className="flex items-center justify-center h-full min-h-[300px]">
               <div className="text-center max-w-md">
                 <div className="text-6xl mb-4">{selectedBot.avatar}</div>
@@ -376,15 +184,16 @@ export function ChatWindow({ selectedBot, selectedChat, onToggleSidebar, onLogou
             </div>
           )}
 
-          <MessageList 
-            messages={messages} 
-            selectedBot={selectedBot} 
-            isTyping={isTyping}
-            streamingText={streamingText}
-            onRetry={isTyping || isSending ? undefined : handleRetry}
+          {/* Keyed so that opening another chat never animates one message into another. */}
+          <MessageList
+            key={conversationId}
+            messages={messages}
+            selectedBot={selectedBot}
+            liveMessageId={liveReply?._id}
+            onRetry={busy ? undefined : handleRetry}
           />
 
-          {isTyping && streamingText == "" && (
+          {showDots && (
             <div className="flex justify-start" role="status" aria-label={t('chat.replying', { name: selectedBot.name, defaultValue: '{{name}} is replying' })}>
               <div className="flex space-x-3 max-w-[85%] sm:max-w-[80%]">
                 <Avatar className="w-8 h-8 flex-shrink-0">
@@ -415,20 +224,21 @@ export function ChatWindow({ selectedBot, selectedChat, onToggleSidebar, onLogou
           <Input
             ref={inputRef}
             value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
+            onChange={(e) => setTyped((all) => ({ ...all, [conversationId]: e.target.value }))}
             onKeyPress={handleKeyPress}
+            maxLength={MAX_MESSAGE_LENGTH}
             placeholder={t('chat.placeholder', { name: selectedBot.name })}
             className="flex-1 min-w-0 h-12 text-base touch-manipulation text-base-input"
             inputMode="text"
             enterKeyHint="send"
             style={{ WebkitUserSelect: 'text' }}
             onTouchStart={(e) => e.stopPropagation()}
-            disabled={isTyping || isSending}
+            disabled={busy}
             aria-label={t('chat.placeholder', { name: selectedBot.name })}
           />
           <Button
             onClick={handleSendMessage}
-            disabled={!inputValue.trim() || isTyping || isSending}
+            disabled={!inputValue.trim() || !canSend}
             className="h-12 w-12 p-0 flex-shrink-0 touch-manipulation"
             aria-label={t('chat.send', { defaultValue: 'Send message' })}
           >

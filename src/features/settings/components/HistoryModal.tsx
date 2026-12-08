@@ -4,7 +4,7 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { ScrollArea } from '../../../components/ui/scroll-area';
 import { Separator } from '../../../components/ui/separator';
-import { Search, Calendar, Trash2, Download } from 'lucide-react';
+import { Search, Calendar } from 'lucide-react';
 import type { ChatDetails, ReligiousBot } from '../../../types/interfaces';
 import { useTranslation } from 'react-i18next';
 
@@ -12,9 +12,10 @@ interface HistoryModalProps {
   onClose: () => void;
   chatHistory: ChatDetails[];
   religiousBots: ReligiousBot[];
+  onSelectChat: (chat: ChatDetails) => void;
 }
 
-export function HistoryModal({ onClose, religiousBots, chatHistory }: HistoryModalProps) {
+export function HistoryModal({ onClose, religiousBots, chatHistory, onSelectChat }: HistoryModalProps) {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
@@ -100,7 +101,11 @@ export function HistoryModal({ onClose, religiousBots, chatHistory }: HistoryMod
                 const bot = getBotById(chat.chatbot_id._id);
                 return (
                   <div key={chat._id}>
-                    <div className="flex items-start space-x-3 p-4 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer touch-manipulation">
+                    <button
+                      type="button"
+                      onClick={() => { onSelectChat(chat); onClose(); }}
+                      className="w-full text-left flex items-start space-x-3 p-4 rounded-lg border hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer touch-manipulation"
+                    >
                       <div className="text-xl flex-shrink-0">{bot?.avatar}</div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between mb-2">
@@ -133,15 +138,7 @@ export function HistoryModal({ onClose, religiousBots, chatHistory }: HistoryMod
                           </div>
                         </div> */}
                       </div>
-                      <div className="flex flex-col gap-2 flex-shrink-0">
-                        <Button variant="ghost" size="icon" className="w-10 h-10 touch-manipulation">
-                          <Download className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="w-10 h-10 text-destructive touch-manipulation">
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
+                    </button>
                     {index < filteredHistory.length - 1 && <Separator className="my-2" />}
                   </div>
                 );
@@ -153,14 +150,9 @@ export function HistoryModal({ onClose, religiousBots, chatHistory }: HistoryMod
             <div className="text-sm text-muted-foreground">
               {t('historyModal.conversationsFound', { count: filteredHistory.length, suffix: filteredHistory.length !== 1 ? 's' : '' })}
             </div>
-            <div className="flex gap-2 w-full sm:w-auto">
-              <Button variant="outline" onClick={onClose} className="flex-1 sm:flex-none h-11 touch-manipulation">
-                {t('common.close')}
-              </Button>
-              <Button className="flex-1 sm:flex-none h-11 touch-manipulation">
-                {t('historyModal.exportAll')}
-              </Button>
-            </div>
+            <Button variant="outline" onClick={onClose} className="w-full sm:w-auto h-11 touch-manipulation">
+              {t('common.close')}
+            </Button>
           </div>
         </div>
       </DialogContent>

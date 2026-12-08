@@ -36,11 +36,7 @@ export function GoogleLoginComponent({
       <GoogleLogin
         onSuccess={(response) => {
           try {
-            console.log("Login success:", response);
-            Sentry.captureMessage(
-              `Login success: ${JSON.stringify(response)}`,
-              "info"
-            );
+            // `response` holds the Google credential: never log it or send it to Sentry.
             handleLoginSuccess(response);
           } catch (err) {
             console.error("Login error:", err);

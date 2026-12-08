@@ -40,8 +40,7 @@ export interface ChatMessage {
   _id: string;
   role: number; // Using MessageRole enum
   text: string;
-  /** "text" for normal messages, "error" when the reply failed (shown with a Retry button). */
-  type?: string;
+  type?: MessageType;
   isSpeaking?: boolean;
   updatedAt: string;
 }
@@ -97,6 +96,14 @@ export const MessageRole = {
 } as const;
 
 export type MessageRole = typeof MessageRole[keyof typeof MessageRole];
+
+export const MessageType = {
+  TEXT: 'text',
+  /** The reply failed: shown with a Retry button. */
+  ERROR: 'error'
+} as const;
+
+export type MessageType = typeof MessageType[keyof typeof MessageType];
 
 export interface ChatBot {
   _id: string;

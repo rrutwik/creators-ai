@@ -6,6 +6,12 @@ import { Label } from '../../../components/ui/label';
 import type { User } from '../../../types/interfaces';
 import { useTranslation } from 'react-i18next';
 import { generateUpiUrl } from '../../../services';
+import { QRCodeSVG } from 'qrcode.react';
+
+// On-screen size of the payment QR code.
+const QR_SIZE_PX = 176;
+// White border around the code, in QR modules; scanners need it, especially in the dark theme.
+const QR_MARGIN_MODULES = 2;
 
 interface AddCreditsModalProps {
   user: User;
@@ -18,7 +24,6 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
   // User now inputs rupees; credits are derived as rupees * 2
   const [rupeesToPay, setRupeesToPay] = useState<number>(50);
   const [confirmed, setConfirmed] = useState<boolean>(false);
-  const [qrLoading, setQrLoading] = useState<boolean>(true);
   const minimumRupees = 5;
   const maximumRupees = 2500;
   useEffect(() => {
@@ -39,13 +44,6 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
       note
     );
   }, [rupeesToPay, creditsFromAmount, user.email]);
-  const qrUrl = useMemo(() => (
-    `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`
-  ), [upiUrl]);
-
-  useEffect(() => {
-    setQrLoading(true);
-  }, [qrUrl]);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -143,16 +141,13 @@ export function AddCreditsModal({ user, open, onClose }: AddCreditsModalProps) {
             <div className="space-y-3">
               <Label>{t('addCredits.payViaUpi')}</Label>
               <div className="flex flex-col items-center gap-3">
-                {qrLoading && (
-                  <div className="w-44 h-44 rounded-md border bg-muted animate-pulse" aria-hidden />
-                )}
-                <img
-                  src={qrUrl}
-                  alt="UPI QR Code"
-                  className={`w-44 h-44 rounded-md border ${qrLoading ? 'hidden' : ''}`}
-                  onLoad={() => setQrLoading(false)}
-                  onError={() => setQrLoading(false)}
-                  aria-busy={qrLoading}
+                {/* Drawn in the browser: the link holds the user's email, so it is not sent to a QR service. */}
+                <QRCodeSVG
+                  value={upiUrl}
+                  size={QR_SIZE_PX}
+                  marginSize={QR_MARGIN_MODULES}
+                  title="UPI QR Code"
+                  className="rounded-md border"
                 />
                 <div className="flex gap-2 w-full">
                   <Button

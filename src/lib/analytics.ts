@@ -40,15 +40,13 @@ export interface AnalyticsUser {
 
 export const setUser = (u: AnalyticsUser) => {
   runOrQueue(() => {
-    // user_id
+    // Google Analytics must not receive names or email addresses.
     ReactGA.gtag('config', GA_MEASUREMENT_ID, {
-      user_id: u.id ?? u.email ?? 'unknown',
+      user_id: u.id ?? 'unknown',
     });
     // user_properties
     ReactGA.gtag('set', 'user_properties', {
       language: u.language,
-      first_name: u.first_name,
-      last_name: u.last_name,
       credits: u.credits ?? 0,
     });
   });

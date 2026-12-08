@@ -8,48 +8,23 @@ import {
   CardTitle,
 } from "../ui/card";
 import { Badge } from "../ui/badge";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "../ui/alert-dialog";
 import type { ChatBot } from "../../types/interfaces";
-import { Edit2, Trash2, Plus, Eye, FileText } from "lucide-react";
+import { Edit2, Eye, FileText } from "lucide-react";
 
 interface ChatBotListProps {
   chatBots: ChatBot[];
   onEdit: (counselor: ChatBot) => void;
-  onDelete: (id: string) => Promise<void>;
-  onCreate: () => void;
   isLoading?: boolean;
 }
 
 export function ChatBotListForm({
   chatBots,
   onEdit,
-  onDelete,
-  onCreate,
   isLoading = false,
 }: ChatBotListProps) {
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedPrompts, setExpandedPrompts] = useState<Set<string>>(
     new Set()
   );
-
-  const handleDelete = async (id: string) => {
-    setDeletingId(id);
-    try {
-      await onDelete(id);
-    } finally {
-      setDeletingId(null);
-    }
-  };
 
   const togglePromptExpanded = (counselorId: string) => {
     setExpandedPrompts((prev) => {
@@ -84,27 +59,17 @@ export function ChatBotListForm({
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1>Counselor Management</h1>
-          <p className="text-muted-foreground">
-            Manage your counselor entities
-          </p>
-        </div>
-        <Button onClick={onCreate}>
-          <Plus className="w-4 h-4 mr-2" />
-          Create New Counselor
-        </Button>
+      <div>
+        <h1>Counselor Management</h1>
+        <p className="text-muted-foreground">
+          Manage your counselor entities
+        </p>
       </div>
 
       {chatBots.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground mb-4">No counselors found</p>
-            <Button onClick={onCreate}>
-              <Plus className="w-4 h-4 mr-2" />
-              Create Your First Counselor
-            </Button>
+            <p className="text-muted-foreground">No counselors found</p>
           </CardContent>
         </Card>
       ) : (
@@ -123,44 +88,14 @@ export function ChatBotListForm({
                       <CardDescription>ID: {counselor.id}</CardDescription>
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => onEdit(counselor)}
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={deletingId === counselor._id}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Delete Counselor</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Are you sure you want to delete "{counselor.name}"?
-                            This action cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => handleDelete(counselor._id)}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                          >
-                            Delete
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onEdit(counselor)}
+                    aria-label={`Edit ${counselor.name}`}
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </Button>
                 </div>
               </CardHeader>
               <CardContent>
