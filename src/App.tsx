@@ -179,7 +179,7 @@ export default function App() {
 
   // Guard for admin-only routes, inside the protected ones
   const guardAdmin = (children: ReactNode): ReactNode =>
-    user?.is_admin ? <>{children}</> : <Navigate to="/chat" replace />;
+    user?.is_admin ? <>{children}</> : <Navigate to="/" replace />;
 
   const renderAppContent = () => (
     <div className="min-h-screen bg-background">
