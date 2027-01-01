@@ -762,13 +762,13 @@ export function LandingPage({ user, theme, setTheme }: LandingPageProps) {
             </p>
             <p className="text-[11px] text-muted-foreground">
               {t("landing.footer.more")}{" "}
-              <a href="https://postiq.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">PostIQ</a>
+              <a href="https://usepostiq.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">PostIQ</a>
               {" · "}
               <a href="https://codes.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">Indian Codes Hub</a>
               {" · "}
               <a href="https://cardchess.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">CardChess</a>
               {" · "}
-              <a href="https://taash.techkarmic.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">Taash</a>
+              <a href="https://taash.techkarmic.com/?utm_source=creatorsai.techkarmic.com&utm_medium=referral&utm_campaign=footer" target="_blank" rel="noopener noreferrer" className="hover:text-primary underline-offset-2 hover:underline">Taash</a>
             </p>
           </div>
 
